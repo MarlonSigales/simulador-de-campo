@@ -1,7 +1,7 @@
 # Simulador de Campos — elétrico, magnético e ondas (micro-ondas e som)
 
-Simulador por elementos finitos que roda no navegador, no mesmo padrão dos outros apps de Marlon Sigales
-(Engenharia Agrícola, CEng/UFPel · Inova Agro UFPel EMBRAPII). Desenhe em 3D, escolha os materiais (inclusive solo com
+Simulador por elementos finitos que roda no navegador, no mesmo padrão dos outros apps de Marlon Sigales.
+Desenvolvedores: Marlon Soares Sigales e Ádamo de Sousa Araújo (Engenharia Agrícola, CEng/UFPel · Inova Agro UFPel EMBRAPII). Desenhe em 3D, escolha os materiais (inclusive solo com
 umidade, pH e NPK e massas de grãos com umidade), simule e veja como cada parâmetro muda o sistema.
 
 **Usar:** https://marlonsigales.github.io/simulador-de-campo/ (GitHub Pages) ou abra `index.html` direto do disco.
