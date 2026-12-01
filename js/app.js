@@ -40,7 +40,27 @@
     function obter(o, cam) { return cam.split('.').reduce((a, k) => a == null ? a : a[k], o); }
     function definir(o, cam, v) { const ks = cam.split('.'); let a = o; for (let i = 0; i < ks.length - 1; i++) { if (a[ks[i]] == null) a[ks[i]] = /^\d+$/.test(ks[i + 1]) ? [] : {}; a = a[ks[i]]; } a[ks[ks.length - 1]] = v; }
     function baixar(nome, conteudo, tipo) { const b = new Blob([conteudo], { type: tipo || 'application/octet-stream' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = nome; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
-    function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch (e) { /* armazenamento indisponível */ } }
+    function salvar() {
+        try { localStorage.setItem(CHAVE, JSON.stringify(estado)); }
+        catch (e) { try { const c = Object.assign({}, estado, { relRes: null }); localStorage.setItem(CHAVE, JSON.stringify(c)); } catch (e2) { /* armazenamento indisponível */ } }
+        verificarDesatualizado();
+    }
+    /** O que muda o resultado (fora: nome, variação, dinâmica, controles, relatório). */
+    function assinatura(e) { return JSON.stringify([e.estudo, e.dim, e.plano, e.corte, e.profundidade, e.eletrico, e.magnetico, e.ondas, e.meio, e.malha, e.objetos, e.materiais]); }
+    let temporizadorAuto = null, pendente = false;
+    function verificarDesatualizado() {
+        if (!resultado) return;
+        const velho = resultado.assinatura !== assinatura(estado);
+        const sl = document.getElementById('selo-desatualizado'); if (sl) sl.hidden = !velho;
+        if (velho && estado.autoSim !== false && paginaAtual() === 'simular') agendarSimulacao();
+    }
+    function agendarSimulacao(ms) {
+        clearTimeout(temporizadorAuto);
+        temporizadorAuto = setTimeout(() => {
+            if (rodando) { pendente = true; Trabalhador.cancelar(); return; }
+            simular(true);
+        }, ms != null ? ms : 350);
+    }
     function carregar() { try { const s = localStorage.getItem(CHAVE); if (s) return normalizar(JSON.parse(s)); } catch (e) { } return null; }
     function normalizar(e) {
         const b = Exemplos.base();
@@ -193,6 +213,7 @@
     function mover() { }
     function corMat(id) { return mat(id).cor || '#999999'; }
     function atualizarCena() {
+        atualizarVistaRes();
         if (!vista3dOk) return;
         const corte = estado.dim === '3d' ? null : { dim: estado.dim, plano: estado.plano, corte: estado.corte || 0 };
         let lambda = null;
@@ -368,16 +389,94 @@
     function rSimular() {
         const p = $('#pag-simular');
         if (!p.querySelector('#barra-sim')) {
-            p.innerHTML = titulo(6, 'Simular e ver campos', 'Roda o estudo atual. Os números do sistema aparecem primeiro; depois o mapa do campo num corte (escala plasma), com setas, linhas de campo, contorno das peças e sonda em linha.') +
+            p.innerHTML = titulo(6, 'Simular e ver campos', 'Roda o estudo atual. Mexa nos controles deslizantes, mova ou gire as peças na vista 3D do resultado, ou mude o projeto em outra etapa: com "Atualizar sozinho" ligado, a simulação roda de novo e o campo muda na hora.') +
                 '<div class="card" id="barra-sim"><div class="barra-sim"><button type="button" class="btn btn-primary" data-acao="simular">▶ Simular</button><button type="button" class="btn btn-secondary" data-acao="cancelar" hidden>■ Parar</button>' +
-                '<div class="progresso-sim"><div class="trilho" id="trilho"><i></i></div><div class="msg-sim" id="msg-sim"></div></div></div></div><div id="res"></div>';
+                '<div class="progresso-sim"><div class="trilho" id="trilho"><i></i></div><div class="msg-sim" id="msg-sim"></div></div>' +
+                '<label class="chk-auto"><input type="checkbox" id="auto-sim"> 🔁 Atualizar sozinho quando algo mudar</label>' +
+                '<span class="selo-desat" id="selo-desatualizado" hidden>o projeto mudou depois desta simulação</span></div></div>' +
+                '<div class="card" id="ao-vivo"></div>' +
+                '<div class="card" id="card-res3d" hidden><div class="card-topo"><h2>Vista 3D do resultado</h2><div class="botoes">' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-acao="vres" data-v="iso">Isométrica</button><button type="button" class="btn btn-secondary btn-sm" data-acao="vres" data-v="frente">Frente</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm" data-acao="vres" data-v="topo">Topo</button><button type="button" class="btn btn-secondary btn-sm" data-acao="vres" data-v="lado">Lado</button>' +
+                '<button type="button" class="btn btn-secondary btn-sm ativo" data-acao="vres-alcas" data-m="translate" title="Mover a peça selecionada">✥ Mover peça</button><button type="button" class="btn btn-secondary btn-sm" data-acao="vres-alcas" data-m="rotate" title="Girar a peça selecionada">⟳ Girar peça</button></div></div>' +
+                '<div class="res3d-corpo"><div id="vista-res" class="vista3d vista-res" aria-label="Vista 3D do resultado"></div></div>' +
+                '<p class="nota">Arraste para girar a vista (botão direito desloca, roda aproxima). Clique numa peça e use as alças para movê-la ou girá-la: o campo é recalculado. O corte colorido é o mesmo do mapa abaixo; mude a grandeza, o corte ou o instante no mapa.</p></div>' +
+                '<div id="res"></div>';
         }
-        if (resultado) mostrarResultado(); else $('#res').innerHTML = '<div class="vazio">Ainda não há resultado. Clique em <b>▶ Simular</b>.' + (estado.objetos.length ? '' : ' Antes, desenhe as peças ou carregue um exemplo no Início.') + '</div>';
+        $('#auto-sim').checked = estado.autoSim !== false;
+        rAoVivo();
+        if (resultado) {
+            mostrarResultado();
+            if (resultado.assinatura !== assinatura(estado)) { $('#selo-desatualizado').hidden = false; if (estado.autoSim !== false && !rodando) agendarSimulacao(50); }
+            else $('#selo-desatualizado').hidden = true;
+        } else $('#res').innerHTML = '<div class="vazio">Ainda não há resultado. Clique em <b>▶ Simular</b>.' + (estado.objetos.length ? '' : ' Antes, desenhe as peças ou carregue um exemplo no Início.') + '</div>';
     }
-    async function simular() {
-        if (rodando) return;
-        if (!estado.objetos.length) { aviso('Desenhe as peças antes de simular (ou carregue um exemplo no Início).'); return; }
-        if (paginaAtual() !== 'simular') { location.hash = '#simular'; await new Promise(r => setTimeout(r, 30)); }
+
+    /* ---------- vista 3D do resultado ---------- */
+    let vistaRes = null, vistaResOk = false;
+    function iniciarVistaRes() {
+        const card = $('#card-res3d'); if (!card) return false;
+        card.hidden = false;
+        if (vistaResOk && document.getElementById('vista-res').querySelector('canvas')) { vistaRes.redimensionar(); return true; }
+        vistaRes = criarVista3D();
+        vistaResOk = vistaRes.iniciar($('#vista-res'), {
+            selecionar: id => { sel = id; atualizarVistaRes(); },
+            mover: (id, pos, rot, fim) => {
+                const o = estado.objetos.find(x => x.id === id); if (!o) return;
+                if (!mover.lembrou) { lembrar(); mover.lembrou = true; }
+                o.pos = pos; o.rot = rot;
+                if (fim) { mover.lembrou = false; salvar(); atualizarVistaRes(); }
+            }
+        });
+        if (vistaResOk) { atualizarVistaRes(); vistaRes.vista('iso'); }
+        return vistaResOk;
+    }
+    function atualizarVistaRes() {
+        if (!vistaResOk) return;
+        vistaRes.atualizar(estado.objetos, corMat, { selecionado: sel, todasTransparentes: true, manterMapa: true });
+    }
+
+    /* ---------- ajuste ao vivo (controles deslizantes) ---------- */
+    function rAoVivo() {
+        const el = $('#ao-vivo'); if (!el) return;
+        estado.controles = (estado.controles || []).filter(c => valorParamOk(c.k));
+        if (!estado.controles.length) {
+            const v = estado.varredura || {}, P = parametros();
+            for (const k of [v.p1, v.p2]) if (k && P.find(p => p.k === k)) estado.controles.push(novoControle(k));
+            if (!estado.controles.length && P[0]) estado.controles.push(novoControle(P[0].k));
+        }
+        const P = parametros(), grupos = {}; for (const p of P) (grupos[p.grupo] = grupos[p.grupo] || []).push(p);
+        const opts = Object.entries(grupos).map(([g, l]) => '<optgroup label="' + esc(g) + '">' + l.map(p => '<option value="' + esc(p.k) + '">' + esc(p.rot) + (p.un ? ' (' + esc(p.un) + ')' : '') + '</option>').join('') + '</optgroup>').join('');
+        el.innerHTML = '<div class="card-topo"><h2>Ajuste ao vivo</h2><div class="botoes"><select id="ctrl-novo" aria-label="Parâmetro para um novo controle">' + opts + '</select><button type="button" class="btn btn-secondary btn-sm" data-acao="ctrl-add">+ Controle</button></div></div>' +
+            '<p class="nota">Arraste: o valor vai para o projeto (desenho, materiais ou fonte) e o campo é recalculado. Dica: malha "Rápida" (etapa 5) deixa a resposta mais rápida.</p>' +
+            '<div class="controles">' + estado.controles.map((c, i) => {
+                const p = P.find(x => x.k === c.k), v = valorParam(estado, c.k);
+                return '<div class="controle"><div class="controle-topo"><b>' + esc(p.rot) + '</b><button type="button" class="btn-icone" data-acao="ctrl-del" data-i="' + i + '" title="Tirar este controle">✕</button></div>' +
+                    '<input type="range" min="0" max="1000" step="1" data-ctrl="' + i + '" value="' + Math.round(1000 * fracControle(c, v)) + '" aria-label="' + esc(p.rot) + '">' +
+                    '<div class="controle-lim"><input type="text" inputmode="decimal" data-ctrl-lim="' + i + '" data-l="min" value="' + esc(siTxt(c.min)) + '" title="Mínimo"><span class="controle-val" id="ctrl-val-' + i + '">' + esc(siTxt(v)) + (p.un ? ' ' + esc(p.un) : '') + '</span><input type="text" inputmode="decimal" data-ctrl-lim="' + i + '" data-l="max" value="' + esc(siTxt(c.max)) + '" title="Máximo"></div></div>';
+            }).join('') + '</div>';
+    }
+    function valorParamOk(k) { try { return isFinite(valorParam(estado, k)); } catch (e) { return false; } }
+    function novoControle(k) {
+        const v = valorParam(estado, k), log = /^g:(f|fc)$/.test(k) || /:fMW$/.test(k);
+        if (k.includes(':pos.')) return { k, min: v - 30, max: v + 30, log: false };
+        if (k.includes(':rot.')) return { k, min: -180, max: 180, log: false };
+        if (v > 0) return { k, min: +(v / (log ? 10 : 2)).toPrecision(3), max: +(v * (log ? 10 : 2)).toPrecision(3), log };
+        if (v < 0) return { k, min: 2 * v, max: -2 * v, log: false };
+        return { k, min: 0, max: 10, log: false };
+    }
+    function fracControle(c, v) {
+        if (c.log && c.min > 0 && c.max > 0) return Math.min(1, Math.max(0, Math.log(v / c.min) / Math.log(c.max / c.min)));
+        return Math.min(1, Math.max(0, (v - c.min) / ((c.max - c.min) || 1)));
+    }
+    function valorControle(c, t) { return c.log && c.min > 0 && c.max > 0 ? c.min * Math.pow(c.max / c.min, t) : c.min + t * (c.max - c.min); }
+    function arred(v) { return Math.abs(v) >= 100 ? Math.round(v * 10) / 10 : +v.toPrecision(4); }
+    async function simular(auto) {
+        if (rodando) { if (auto) pendente = true; return; }
+        if (!estado.objetos.length) { if (!auto) aviso('Desenhe as peças antes de simular (ou carregue um exemplo no Início).'); return; }
+        if (paginaAtual() !== 'simular') { if (auto) return; location.hash = '#simular'; await new Promise(r => setTimeout(r, 30)); }
+        pendente = false;
+        const assin = assinatura(estado);
         rodando = true;
         const tr = $('#trilho'), msg = $('#msg-sim');
         tr.classList.add('indet'); msg.textContent = 'Começando…';
@@ -386,19 +485,59 @@
         const t0 = performance.now();
         try {
             const r = await Trabalhador.rodar(estado, {}, {}, m => { msg.textContent = m.msg; if (m.frac != null) { tr.classList.remove('indet'); tr.querySelector('i').style.width = Math.round(100 * m.frac) + '%'; } else tr.classList.add('indet'); });
-            resultado = r; resultado.estudo = estado.estudo; resultado.dim = estado.dim; resultado.quando = new Date().toLocaleString('pt-BR');
-            resultado.figura3d = Vista3D.imagem ? null : null;
-            viz.grandeza = ''; viz.pos = -1; viz.quadro = r.campo && r.campo.quadros ? Math.floor(r.campo.quadros.length * 0.35) : 0; sonda = null; viz.janela = null;
+            const mesmo = resultado && resultado.estudo === estado.estudo && resultado.dim === estado.dim && resultado.plano === estado.plano && resultado.estudoOnda === estado.ondas.tipo;
+            resultado = r; resultado.estudo = estado.estudo; resultado.dim = estado.dim; resultado.plano = estado.plano; resultado.estudoOnda = estado.ondas.tipo; resultado.quando = new Date().toLocaleString('pt-BR'); resultado.assinatura = assin;
+            if (!mesmo) { viz.grandeza = ''; viz.pos = -1; viz.quadro = r.campo && r.campo.quadros ? Math.floor(r.campo.quadros.length * 0.35) : 0; sonda = null; viz.janela = null; }
+            else if (r.campo && r.campo.quadros) viz.quadro = Math.min(viz.quadro, r.campo.quadros.length - 1);
             msg.textContent = 'Pronto em ' + ((performance.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s' + (r.tempos && r.tempos.malha != null ? ' (malha ' + (r.tempos.malha / 1000).toFixed(1).replace('.', ',') + ' s, solução ' + (r.tempos.solucao / 1000).toFixed(1).replace('.', ',') + ' s)' : '') + '.';
             tr.classList.remove('indet'); tr.querySelector('i').style.width = '100%';
             mostrarResultado();
+            $('#selo-desatualizado').hidden = assin === assinatura(estado);
+            setTimeout(guardarParaRelatorio, 60);
         } catch (e) {
             tr.classList.remove('indet'); tr.querySelector('i').style.width = '0';
             msg.textContent = e.message === 'cancelado' ? 'Parado.' : 'Erro: ' + e.message;
             if (e.message !== 'cancelado') aviso(esc(e.message), 5000);
         } finally {
             rodando = false; const b = document.querySelector('[data-acao="cancelar"]'); if (b) b.hidden = true; atualizarEtapas();
+            if (pendente || (resultado && resultado.assinatura !== assinatura(estado) && estado.autoSim !== false)) { pendente = false; if (paginaAtual() === 'simular') agendarSimulacao(30); }
         }
+    }
+
+    /** Guarda no projeto o que vai para o relatório: números, tabelas, mapa, vista 3D e gráficos desta simulação. */
+    function guardarParaRelatorio() {
+        const r = resultado; if (!r) return;
+        let mapa = null, v3d = null;
+        try { const cv = $('#mapa'); if (cv) mapa = cv.toDataURL('image/jpeg', 0.85); } catch (e) { }
+        try { if (vistaResOk) v3d = vistaRes.imagem('image/jpeg'); } catch (e) { }
+        const rr = { quando: r.quando, estudo: r.estudo, dim: r.dim, assinatura: r.assinatura, texto: resultadoTexto(r), tabela: tabelaResultadoRel(r), mapa, mapaLegenda: legendaMapa(), vista3d: v3d, graficos: [] };
+        if (r.estudo === 'ondas') {
+            const s = r.resumo, c = r.campo, ana = r.analise, un = s.tipo === 'acustica' ? 'Pa' : 'V/m';
+            const passo = Math.max(1, Math.floor(c.sIn.length / 800)), t = [], a = [], b = [];
+            for (let i = 0; i < c.sIn.length; i += passo) { t.push(i * s.dt); a.push(c.sIn[i]); b.push(c.eco[i]); }
+            rr.graficos.push(Graficos.linhas({ titulo: 'Onda de entrada e sinal que volta', xun: 's', yun: un, xlabel: 'Tempo (s)', ylabel: 'Amplitude (' + un + ')', series: [{ nome: 'Entrada', x: t, y: a }, { nome: 'Eco no transdutor', x: t, y: b }], h: 240 }));
+            const dz = l => { const p = Math.max(1, Math.floor(l.x.length / 400)); return { nome: l.nome, x: l.x.filter((_, i) => i % p === 0), y: l.y.filter((_, i) => i % p === 0) }; };
+            rr.graficos.push(Graficos.linhas({ titulo: 'Espectro (dB em relação ao pico da entrada)', xun: 'Hz', xlabel: 'Frequência (Hz)', ylabel: 'Amplitude (dB)', ymin: -80, ymax: 5, series: ana.espectros.map(dz), h: 240 }));
+            rr.graficos.push(Graficos.linhas({ titulo: 'Ganho do caminho por frequência (saída ÷ entrada)', xun: 'Hz', xlabel: 'Frequência (Hz)', ylabel: 'Ganho (dB)', series: ana.transf.map(dz), h: 240 }));
+            if (ana.polar) rr.graficos.push('<div><b>Padrão do feixe medido</b>' + Graficos.polar(ana.polar.ang, ana.polar.db, { alvo: s.angulo || null }) + '</div>');
+        }
+        estado.relRes = rr; salvar();
+    }
+    function legendaMapa() {
+        if (!ultimoMapa || !ultimoMapa.dados) return '';
+        const d = ultimoMapa.dados, g = resultado.problema.grade;
+        let corte = '';
+        if (resultado.estudo === 'ondas') corte = viz.modoOnda === 'env' ? 'pico em cada ponto' : 'instante ' + fmt(resultado.campo.quadros[Math.min(viz.quadro, resultado.campo.quadros.length - 1)].t, 's');
+        else if (d.nd === 3) { const ax = [g.xs, g.ys, g.zs][viz.normal]; corte = 'corte ' + ['x', 'y', 'z'][viz.normal] + ' = ' + fmt((ax[viz.pos] + ax[viz.pos + 1]) / 2, 'm'); }
+        else corte = resultado.dim === 'axi' ? 'semiplano r–z espelhado' : 'plano ' + estado.plano.toUpperCase();
+        return (d.q && d.q.nome ? d.q.nome : 'Campo') + (d.unidade ? ' (' + d.unidade + ')' : '') + ' — ' + corte + ', escala plasma';
+    }
+    function tabelaResultadoRel(r) {
+        const s = r.resumo;
+        if (r.estudo === 'eletrico') return tabelaRegioes(s.regioes, [['Energia', 'J', g => g.energia], ['Potência', 'W', g => g.potencia], ['|E| médio', 'V/m', g => g.Emedio], ['|E| máx.', 'V/m', g => g.Emax]]);
+        if (r.estudo === 'magnetico') return tabelaRegioes(s.regioes, [['|B| médio', 'T', g => g.Bmedio], ['|B| máx.', 'T', g => g.Bmax]]);
+        if (!s.absorvida.length) return '';
+        return '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Região — material</th><th class="col-num">% da energia emitida absorvida</th></tr></thead><tbody>' + s.absorvida.map(a => '<tr><td>' + esc(a.nome) + '</td><td class="col-num">' + esc(fmt(100 * a.energia / s.energiaInjetada, '', 3)) + ' %</td></tr>').join('') + '</tbody></table></div>';
     }
 
     function mostrarResultado() {
@@ -412,6 +551,7 @@
         else h += resOndas(r);
         el.innerHTML = h;
         Graficos.ativar(el);
+        iniciarVistaRes(); atualizarVistaRes();
         if (r.estudo !== 'ondas') prepararMapa(); else prepararOndas();
     }
 
@@ -573,7 +713,7 @@
             if (sonda && sonda.length) { ctx.strokeStyle = '#a8e156'; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(U(sonda[0].u), V(sonda[0].v)); if (sonda[1]) ctx.lineTo(U(sonda[1].u), V(sonda[1].v)); ctx.stroke(); for (const s of sonda) { ctx.fillStyle = '#a8e156'; ctx.beginPath(); ctx.arc(U(s.u), V(s.v), 4, 0, 7); ctx.fill(); } }
         } });
         ultimoMapa.dados = d;
-        if (viz.no3d) mostrarNo3d();
+        mostrarNo3d();
         if (sonda && sonda.length === 2) graficoSonda();
     }
     function graficoSonda() {
@@ -584,7 +724,7 @@
         Graficos.ativar($('#sonda-graf'));
     }
     function mostrarNo3d() {
-        if (!vista3dOk || !ultimoMapa) return;
+        if (!ultimoMapa) return;
         const d = ultimoMapa.dados, r = resultado, g = r.problema.grade, cv = $('#mapa');
         // recorta só a área do mapa do canvas para a textura
         const t = ultimoMapa, dpr = window.devicePixelRatio || 1, c2 = document.createElement('canvas');
@@ -592,10 +732,12 @@
         c2.getContext('2d').drawImage(cv, t.ox * dpr, t.oy * dpr, t.W * dpr, t.H * dpr, 0, 0, c2.width, c2.height);
         let q;
         const mm = v => v * 1e3;
-        if (g.dim === 'axi') q = { canvas: c2, normal: 1, pos: 0, eixos: [0, 2], u: [-mm(d.us[d.us.length - 1]), mm(d.us[d.us.length - 1])], v: [mm(d.vs[0]), mm(d.vs[d.vs.length - 1])] };
-        else if (d.nd === 3) { const ax = [g.xs, g.ys, g.zs][viz.normal]; q = { canvas: c2, normal: viz.normal, pos: mm((ax[viz.pos] + ax[viz.pos + 1]) / 2), eixos: d.eixosUV, u: [mm(d.us[0]), mm(d.us[d.us.length - 1])], v: [mm(d.vs[0]), mm(d.vs[d.vs.length - 1])] }; }
-        else { const e = Malha.EIXOS[estado.plano]; q = { canvas: c2, normal: e[2], pos: estado.corte || 0, eixos: [e[0], e[1]], u: [mm(d.us[0]), mm(d.us[d.us.length - 1])], v: [mm(d.vs[0]), mm(d.vs[d.vs.length - 1])] }; }
-        Vista3D.mostrarMapa(q);
+        const U = [mm(t.u0), mm(t.u1)], Vv = [mm(t.v0), mm(t.v1)];
+        if (g.dim === 'axi') q = { canvas: c2, normal: 1, pos: 0, eixos: [0, 2], u: U, v: Vv };
+        else if (d.nd === 3) { const ax = [g.xs, g.ys, g.zs][viz.normal]; q = { canvas: c2, normal: viz.normal, pos: mm((ax[viz.pos] + ax[viz.pos + 1]) / 2), eixos: d.eixosUV, u: U, v: Vv }; }
+        else { const e = Malha.EIXOS[resultado.plano || estado.plano]; q = { canvas: c2, normal: e[2], pos: estado.corte || 0, eixos: [e[0], e[1]], u: U, v: Vv }; }
+        if (vistaResOk) vistaRes.mostrarMapa(q);
+        if (viz.no3d && vista3dOk) Vista3D.mostrarMapa(q);
     }
 
     /* ---------- ondas ---------- */
@@ -741,18 +883,20 @@
         ultimoMapa.dados = d;
         const t = $('#t-quadro'); if (t) t.textContent = viz.modoOnda === 'quadros' ? 't = ' + fmt(c.quadros[Math.min(viz.quadro, c.quadros.length - 1)].t, 's') : '';
         const sl = $('#onda-quadro'); if (sl) { sl.value = viz.quadro; sl.disabled = viz.modoOnda !== 'quadros'; }
-        if (viz.no3d) mostrarNo3dOnda();
+        mostrarNo3dOnda();
     }
     function mostrarNo3dOnda() {
-        if (!vista3dOk || !ultimoMapa) return;
+        if (!ultimoMapa) return;
         const d = ultimoMapa.dados, r = resultado, c = r.campo, t = ultimoMapa, dpr = window.devicePixelRatio || 1, c2 = document.createElement('canvas'), cv = $('#mapa');
         c2.width = Math.max(2, Math.round(t.W * dpr)); c2.height = Math.max(2, Math.round(t.H * dpr));
         c2.getContext('2d').drawImage(cv, t.ox * dpr, t.oy * dpr, t.W * dpr, t.H * dpr, 0, 0, c2.width, c2.height);
         const mm = v => v * 1e3;
         let q;
-        if (r.resumo.dim === 2) { const e = Malha.EIXOS[estado.plano]; q = { canvas: c2, normal: e[2], pos: estado.corte || 0, eixos: [c.eixosIdx[0], c.eixosIdx[1]], u: [mm(d.us[0]), mm(d.us[d.us.length - 1])], v: [mm(d.vs[0]), mm(d.vs[d.vs.length - 1])] }; }
-        else { const ax = c.corte.eixos; q = { canvas: c2, normal: c.corte.normal, pos: mm(c.x0[c.corte.normal] + c.corte.indice * c.h), eixos: ax, u: [mm(d.us[0]), mm(d.us[d.us.length - 1])], v: [mm(d.vs[0]), mm(d.vs[d.vs.length - 1])] }; }
-        Vista3D.mostrarMapa(q);
+        const U = [mm(t.u0), mm(t.u1)], Vv = [mm(t.v0), mm(t.v1)];
+        if (r.resumo.dim === 2) { const e = Malha.EIXOS[resultado.plano || estado.plano]; q = { canvas: c2, normal: e[2], pos: estado.corte || 0, eixos: [c.eixosIdx[0], c.eixosIdx[1]], u: U, v: Vv }; }
+        else { const ax = c.corte.eixos; q = { canvas: c2, normal: c.corte.normal, pos: mm(c.x0[c.corte.normal] + c.corte.indice * c.h), eixos: ax, u: U, v: Vv }; }
+        if (vistaResOk) vistaRes.mostrarMapa(q);
+        if (viz.no3d && vista3dOk) Vista3D.mostrarMapa(q);
     }
     function animar() {
         if (animacao) { pararAnimacao(); return; }
@@ -967,7 +1111,7 @@
             '<p class="pequeno">' + ms.map(m => notaModelo(m)).filter((v, i, a) => v && a.indexOf(v) === i).map(esc).join(' ') + '</p>';
         c += '<h2>4. Meio, contorno e malha</h2><p>Meio externo: ' + esc(mat(e.meio.material).nome) + '; sistema ' + (e.meio.fechamento === 'terra' ? 'fechado' : 'aberto') + '; margem ' + numTxt(e.meio.margem) + ' %; malha ' + esc(e.malha.qualidade) + (r ? ' (' + (r.resumo.nos || 0).toLocaleString('pt-BR') + ' nós)' : '') + '.</p>';
         c += '<h2>5. Método</h2>' + metodo();
-        c += '<h2>6. Resultados</h2>' + (r && r.estudo === e.estudo ? resultadoTexto(r) : '<p class="muted">Simule na etapa 6 para incluir os resultados.</p>');
+        c += '<h2>6. Resultados</h2>' + secaoResultadoRel();
         if (varRes) {
             c += '<h2>7. Variação de parâmetros</h2><p>' + esc(varRes.p1.rot) + ' de ' + esc(siTxt(varRes.x[0])) + ' a ' + esc(siTxt(varRes.x[varRes.x.length - 1])) + ' ' + esc(varRes.p1.un || '') + (varRes.p2 ? '; família: ' + esc(varRes.p2.rot) + ' = ' + varRes.v2.map(siTxt).join('; ') : '') + '.</p>';
             c += varRes.saidas.map(([k, rot, un]) => Graficos.linhas({ titulo: rot, xlog: varRes.log, xlabel: varRes.p1.rot + (varRes.p1.un ? ' (' + varRes.p1.un + ')' : ''), ylabel: rot + (un ? ' (' + un + ')' : ''), series: varRes.v2.map((v, b) => ({ nome: varRes.p2 ? siTxt(v) + ' ' + (varRes.p2.un || '') : rot, x: varRes.x, y: varRes.y[k][b] })), h: 260 })).join('');
@@ -977,6 +1121,15 @@
         c += '<h2>Como citar</h2><p>SIGALES, M. S. Simulador de Campos: elementos finitos para campos elétricos, magnéticos e ondas no navegador. Pelotas: UFPel, 2026. Disponível em: https://marlonsigales.github.io/simulador-de-campo/.</p><p class="pequeno">Desenvolvedor: Marlon Soares Sigales · Equipe Inova Agro - UFPel - EMBRAPII.</p>';
         $('#pag-relatorio').innerHTML = h + '<div class="relatorio" id="relatorio-corpo">' + c + '</div>';
         Graficos.ativar($('#pag-relatorio'));
+    }
+    function secaoResultadoRel() {
+        const rr = estado.relRes;
+        if (!rr || rr.estudo !== estado.estudo) return '<p class="muted">Simule na etapa 6 para incluir os resultados (números, mapa do campo, vista 3D e gráficos).</p>';
+        let h = '<p class="pequeno">Simulação de ' + esc(rr.quando) + '.' + (rr.assinatura !== assinatura(estado) ? ' <b>O projeto mudou depois desta simulação</b>: simule de novo para atualizar.' : '') + '</p>' + rr.texto + (rr.tabela || '');
+        if (rr.mapa) h += '<figure class="fig-res"><img src="' + rr.mapa + '" alt="Mapa do campo"><figcaption>' + esc(rr.mapaLegenda || 'Mapa do campo') + '</figcaption></figure>';
+        if (rr.vista3d) h += '<figure class="fig-res"><img src="' + rr.vista3d + '" alt="Vista 3D do resultado"><figcaption>Vista 3D com o corte do campo</figcaption></figure>';
+        if (rr.graficos && rr.graficos.length) h += rr.graficos.join('');
+        return h;
     }
     function descFonte() {
         const e = estado;
@@ -1056,11 +1209,25 @@
         if (el.id === 'onda-modo') { viz.modoOnda = el.value; pararAnimacao(); desenharOnda(); return; }
         if (el.id === 'onda-db') { viz.db = el.checked; desenharOnda(); return; }
         if (el.id === 'sel-conjunto') return;
+        if (el.id === 'auto-sim') { estado.autoSim = el.checked; salvar(); if (el.checked) verificarDesatualizado(); return; }
+        if (el.dataset.ctrlLim != null) { const c = estado.controles[+el.dataset.ctrlLim], v = lerNum(el.value); if (c && isFinite(v)) { c[el.dataset.l] = v; if (c.log && !(c.min > 0 && c.max > 0)) c.log = false; salvar(); rAoVivo(); } return; }
+        if (el.dataset.ctrl != null) { aplicarControle(el, true); return; }
     });
+    function aplicarControle(el, fim) {
+        const i = +el.dataset.ctrl, c = estado.controles[i]; if (!c) return;
+        const v = arred(valorControle(c, el.value / 1000));
+        aplicarParam(estado, c.k, v);
+        const P = parametros().find(x => x.k === c.k), sp = document.getElementById('ctrl-val-' + i);
+        if (sp) sp.textContent = siTxt(v) + (P && P.un ? ' ' + P.un : '');
+        salvar();
+        atualizarVistaRes();
+        if (estado.autoSim === false && fim) aviso('Valor aplicado. Clique em ▶ Simular (ou ligue "Atualizar sozinho").');
+    }
     document.addEventListener('input', ev => {
         const el = ev.target;
         if (el.id === 'viz-pos') { viz.pos = +el.value; desenharMapa(); }
         if (el.id === 'onda-quadro') { viz.quadro = +el.value; pararAnimacao(); desenharOnda(); }
+        if (el.dataset.ctrl != null) aplicarControle(el, false);
     });
     document.addEventListener('click', ev => {
         const b = ev.target.closest('[data-acao]'); if (!b) return;
@@ -1068,6 +1235,10 @@
         if (b.type === 'checkbox' && ac !== 'dominio-fixo') return;
         switch (ac) {
             case 'simular': simular(); break;
+            case 'ctrl-add': { const k = $('#ctrl-novo').value; if (!k) return; estado.controles = estado.controles || []; if (!estado.controles.some(c => c.k === k)) estado.controles.push(novoControle(k)); salvar(); rAoVivo(); break; }
+            case 'ctrl-del': estado.controles.splice(+b.dataset.i, 1); salvar(); rAoVivo(); break;
+            case 'vres': if (vistaResOk) vistaRes.vista(b.dataset.v); break;
+            case 'vres-alcas': document.querySelectorAll('[data-acao="vres-alcas"]').forEach(x => x.classList.toggle('ativo', x === b)); if (vistaResOk) vistaRes.modoAlcas(b.dataset.m); break;
             case 'cancelar': Trabalhador.cancelar(); break;
             case 'estudo': case 'estudo-zero':
                 if (ac === 'estudo-zero') { if (estado.objetos.length && !confirm('Começar um projeto novo? O desenho atual será apagado deste navegador (exporte antes se quiser guardar).')) return; estado = Exemplos.base({ estudo: b.dataset.e, dim: b.dataset.e === 'ondas' ? '2d' : '3d', plano: b.dataset.e === 'ondas' ? 'xz' : 'xy' }); resultado = null; varRes = null; sel = null; salvar(); location.hash = '#desenho'; render(); break; }
@@ -1098,7 +1269,7 @@
                 salvar(); rMeio(); break;
             }
             case 'sonda': sonda = []; aviso('Clique em dois pontos do mapa.'); break;
-            case 'mapa-3d': viz.no3d = true; resultado.estudo === 'ondas' ? mostrarNo3dOnda() : mostrarNo3d(); aviso('O corte foi posto no desenho 3D (etapa 3).'); break;
+            case 'mapa-3d': viz.no3d = true; resultado.estudo === 'ondas' ? mostrarNo3dOnda() : mostrarNo3d(); aviso('O corte também foi posto no desenho 3D (etapa 3); a vista 3D do resultado fica acima do mapa.'); break;
             case 'mapa-png': { const cv = $('#mapa'); if (cv) { const a = document.createElement('a'); a.href = cv.toDataURL('image/png'); a.download = 'mapa.png'; a.click(); } break; }
             case 'mapa-csv': mapaCsv(); break;
             case 'animar': animar(); break;

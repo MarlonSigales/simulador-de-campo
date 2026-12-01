@@ -28,12 +28,21 @@ Atualizado em 30/11/2026 (versão 0.1). Os números são fixos (servem de refer�
 11 [resolvido 30/11/2026] 9 exemplos (soja, interdigitado no solo, placas, solenoide, indutor, motor, radar no solo, micro-ondas no tubo de soja, ultrassom sobre grãos).
 12 [resolvido 30/11/2026] Incluído na Central de Aplicativos (Eletrônica e simulação).
 
+18 [resolvido 01/12/2026] Vista 3D do resultado (etapa 6): o corte do campo aparece dentro das peças, a vista gira/aproxima, e as peças podem ser movidas e giradas ali (o campo é recalculado). Com zoom no mapa, o corte 3D acompanha a janela.
+19 [resolvido 01/12/2026] Ajuste ao vivo: controles deslizantes de qualquer parâmetro (fonte, material ou peça, com mín./máx. editáveis e escala log para frequência); o valor vai para o projeto e a simulação roda de novo.
+20 [resolvido 01/12/2026] "Atualizar sozinho quando algo mudar": mudanças no desenho, materiais, meio ou fonte marcam o resultado como desatualizado e, ligado, a simulação roda de novo ao voltar à etapa 6 (sem perder grandeza, corte e zoom).
+21 [resolvido 01/12/2026] Relatório com a simulação: números, tabela por região, figura do mapa (com legenda do corte), vista 3D e, nas ondas, sinais, espectro, ganho por frequência e padrão do feixe; guardado no projeto e marcado quando o projeto muda depois.
+
 === O QUE FALTA
 13 [futuro] Ferro não linear (curva B–H com saturação) e correntes induzidas (magnético harmônico).
 14 [futuro] Ondas no domínio da frequência para varreduras rápidas de uma frequência só.
 15 [futuro] Calibrar os modelos de soja e solo com medidas do laboratório (tabela medida já disponível).
 16 [futuro] Acústica com sólidos elásticos (ondas de cisalhamento).
 17 [fazer] Conferir no navegador real o GitHub Pages e o desempenho em celulares.
+
+=== QA (01/12/2026)
+- Playwright: controle deslizante de frequência recalcula C (18,6 → 16,8 pF); umidade da soja mudada em Materiais recalcula sozinho ao voltar (27,3 pF); relatório com 2 figuras (mapa e 3D) e, nas ondas, 4 gráficos; sem erro de JavaScript; sem estouro de 360 a 1920 px.
+- node tests/testes.js: 21 de 21.
 
 === QA (30/11/2026)
 - node tests/testes.js: 21 de 21 passaram (coaxial axissimétrico 0,01 %, 2D 0,8 %, 3D 3,4 %; AC C e G 0,01 %; B do solenoide 0,1–0,2 %; L contra Wheeler 1,5 %; fio reto 1,3 %; força contra trabalho virtual 2,5 %; torque simétrico; transdutor unidirecional 1,5 % de retorno; eco no tempo; velocidade no vidro 3,4 %; acústica; exemplos).

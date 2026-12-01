@@ -5,7 +5,7 @@
  */
 'use strict';
 
-const Vista3D = (function () {
+function criarVista3D() {
     let cont, renderer, cena, camera, orbita, alcas, grupoObjetos, grade, eixos, planoCorte, planoMapa, raio, ponteiro;
     let aoSelecionar = null, aoMover = null, selecionado = null, grupos = {}, arrastando = false, ok = false, modo = 'translate';
     let caixaCena = null;
@@ -122,11 +122,11 @@ const Vista3D = (function () {
             const R0 = Geometria.matRot(ob.rot || [0, 0, 0]), t0 = ob.pos || [0, 0, 0];
             for (const p of prims.filter(q => q.origem === ob.id)) {
                 const corHex = corMat(p.material);
-                const transp = opc.transparente && (p.papel === 'meio') && opc.transparente(p.material);
+                const transp = opc.todasTransparentes ? ob.id !== opc.selecionado : (opc.transparente && (p.papel === 'meio') && opc.transparente(p.material));
                 const mat = new THREE.MeshStandardMaterial({
                     color: new THREE.Color(corHex), roughness: p.papel === 'eletrodo' || p.papel === 'terra' ? 0.35 : 0.7,
                     metalness: p.papel === 'eletrodo' || p.papel === 'terra' || p.papel === 'bobina' ? 0.35 : 0.05,
-                    transparent: true, opacity: transp ? 0.28 : (p.papel === 'meio' ? 0.82 : (p.papel === 'terra' ? 0.55 : 1)), side: THREE.DoubleSide, depthWrite: !transp
+                    transparent: true, opacity: transp ? (opc.todasTransparentes ? 0.22 : 0.28) : (p.papel === 'meio' ? 0.82 : (p.papel === 'terra' ? 0.55 : 1)), side: THREE.DoubleSide, depthWrite: !transp
                 });
                 if (p.papel === 'terra') mat.color.offsetHSL(0, 0, -0.08);
                 const mesh = new THREE.Mesh(geometria(p), mat);
@@ -229,6 +229,7 @@ const Vista3D = (function () {
         orbita.target.copy(c); orbita.update(); desenhar();
     }
     function modoAlcas(m) { modo = m; if (alcas) { alcas.setMode(m); desenhar(); } }
-    function imagem() { if (!ok) return null; desenhar(); return renderer.domElement.toDataURL('image/png'); }
+    function imagem(tipo) { if (!ok) return null; desenhar(); return renderer.domElement.toDataURL(tipo || 'image/png', 0.85); }
     return { disponivel, iniciar, atualizar, vista, modoAlcas, mostrarMapa, imagem, redimensionar, desenhar };
-})();
+}
+const Vista3D = criarVista3D();

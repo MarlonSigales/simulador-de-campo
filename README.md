@@ -31,12 +31,14 @@ capacitores cilíndricos e solenoides).
    gráficos de ε', ε'' e σ contra frequência e umidade; reflexão entre os materiais do projeto.
 5. **Meio e malha** — meio externo, sistema aberto ou fechado (caixa aterrada / parede refletora), margem ou domínio fixo,
    qualidade da malha.
-6. **Simular e ver campos** — números do sistema; mapa no corte (escala plasma) com setas, linhas de campo, contorno das
+6. **Simular e ver campos** — ajuste ao vivo com controles deslizantes (qualquer parâmetro de fonte, material ou peça) e
+   "atualizar sozinho" quando o projeto muda; vista 3D do resultado (girar a vista, mover e girar peças, corte do campo dentro
+   do desenho); números do sistema; mapa no corte (escala plasma) com setas, linhas de campo, contorno das
    peças, zoom, sonda em linha, CSV e PNG; o corte pode ser mostrado dentro do desenho 3D. Ondas: animação, pico em cada
    ponto, sinais, espectros, padrão do feixe e tabela de harmônicas.
 7. **Variações e gráficos** — varre um parâmetro (fonte, material ou peça) com família de curvas por outro; gráficos,
    tabela e CSV; torque médio e ondulação; movimento do êmbolo (força eletromagnética + mola).
-8. **Relatório** — dados, método, resultados, gráficos, limitações e referências; imprimir/PDF ou baixar HTML.
+8. **Relatório** — dados, método, resultados da simulação (números, tabela por região, mapa, vista 3D e gráficos das ondas), variações, limitações e referências; imprimir/PDF ou baixar HTML.
 
 Projeto guardado no navegador; **Exportar/Continuar** em `.json`.
 

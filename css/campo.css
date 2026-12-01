@@ -128,3 +128,21 @@
 main.main-content { width: 100%; min-width: 0; }
 .paleta .grupo { min-width: 0; max-width: 100%; }
 .paleta select { min-width: 0; flex: 1 1 160px; }
+
+/* ajuste ao vivo e vista 3D do resultado */
+.chk-auto { display: flex; gap: 0.4rem; align-items: center; font-weight: 400; color: var(--texto); font-size: 0.88rem; }
+.selo-desat { font-size: 0.75rem; font-weight: 700; color: #7a5a00; background: #fff1c9; border: 1px solid #ecd9a0; border-radius: 10px; padding: 1px 9px; }
+.controles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 0.6rem; }
+.controle { background: #fbfdfc; border: 1px solid var(--borda); border-radius: 8px; padding: 0.5rem 0.7rem; min-width: 0; }
+.controle-topo { display: flex; gap: 0.3rem; align-items: center; justify-content: space-between; font-size: 0.85rem; }
+.controle-topo b { color: var(--teal); font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.controle input[type=range] { width: 100%; accent-color: var(--verde); margin: 0.35rem 0 0.2rem; }
+.controle-lim { display: grid; grid-template-columns: 5.5rem 1fr 5.5rem; gap: 0.4rem; align-items: center; }
+.controle-lim input { font-size: 0.78rem; padding: 0.2rem 0.35rem; }
+.controle-val { text-align: center; font-weight: 700; color: var(--teal); font-size: 0.95rem; overflow-wrap: anywhere; }
+#ao-vivo select { width: auto; max-width: min(100%, 420px); min-width: 0; }
+.vista-res { height: clamp(300px, 48vh, 560px); }
+.card-topo .botoes .ativo { background: var(--teal); color: #fff; border-color: var(--teal); }
+.fig-res { margin: 0.8rem 0; break-inside: avoid; }
+.fig-res img { width: 100%; max-width: 720px; border: 1px solid var(--borda); border-radius: 6px; display: block; }
+.fig-res figcaption { font-size: 0.82rem; color: var(--suave); margin-top: 0.2rem; }
