@@ -299,8 +299,8 @@ function moduloMalha() {
         const prof = grade.dim === '2d' ? (estado.profundidade > 0 ? estado.profundidade : profundidadeAuto(estado, prims)) * 1e-3 : 1;
         return {
             estudo: 'eletrico', modo, f, omega: w, grade: d, kRe, kIm: modo === 'ac' ? kIm : null, epsR, sigEf, dir, vRe, vIm, eletNo, eletrodos,
-            regiao, regioes: prims.map(p => ({ nome: p.nome, origem: p.origemNome, papel: p.papel, material: material(mats, p.material).nome })),
-            fundo: bg.nome, profundidade: prof, forca: forcaG(grade, prims), avisos
+            regiao, regioes: prims.map(p => ({ nome: p.nome, origem: p.origemNome, papel: p.papel, material: material(mats, p.material).nome, materialId: p.material })),
+            fundo: bg.nome, fundoId: bg.id, profundidade: prof, forca: forcaG(grade, prims), avisos
         };
     }
 
@@ -401,8 +401,8 @@ function moduloMalha() {
         const prof = grade.dim === '2d' ? (estado.profundidade > 0 ? estado.profundidade : profundidadeAuto(estado, prims)) * 1e-3 : 1;
         return {
             estudo: 'magnetico', grade: info(grade), mu, nu, Br, temIma: muPrim.some(m => m.Br > 0), J, dir, vRe, filamentos: fil, filamentosEnergia: filE, bobinas, condutores, condCel,
-            regiao, regioes: prims.map(p => ({ nome: p.nome, origem: p.origemNome, papel: p.papel, material: material(mats, p.material).nome })),
-            fundo: bg.nome, profundidade: prof, forca: forcaG(grade, prims), avisos
+            regiao, regioes: prims.map(p => ({ nome: p.nome, origem: p.origemNome, papel: p.papel, material: material(mats, p.material).nome, materialId: p.material })),
+            fundo: bg.nome, fundoId: bg.id, profundidade: prof, forca: forcaG(grade, prims), avisos
         };
     }
 
@@ -505,11 +505,11 @@ function moduloMalha() {
         const amin = Math.min(...atrasos); elems.forEach((el, i) => { el.atraso = atrasos[i] - amin; delete el.s; });
         const receptores = recs.map(r => ({ nome: r.origemNome || r.nome, idx: eIdx.map((a, k) => Math.round((r.t[a] - nos[k].x0) / h)) }))
             .filter(r => r.idx.every((v, k) => v >= 0 && v < [NX, NY, NZ][k]));
-        const regs = prims.map(p => ({ nome: p.nome, origem: p.origemNome, papel: p.papel, material: material(mats, p.material).nome }));
+        const regs = prims.map(p => ({ nome: p.nome, origem: p.origemNome, papel: p.papel, material: material(mats, p.material).nome, materialId: p.material }));
         return {
             estudo: 'ondas', tipo: acust ? 'acustica' : 'em', dim, h: h * 1e-3, NX, NY, NZ, NL, x0: nos.map(o => o.x0 * 1e-3), eixosIdx: eIdx, aberto,
             reg, tabela, idxBg, forma, onda: Object.assign({}, on, { fc, fmax }), transdutor: { nome: tr.origemNome || tr.nome, eixoN, sinal, elems, D, lambda: lamb, v: meioTr.v, eta: meioTr.eta, angulo: ang, incl: incl * 180 / Math.PI, apod, polar: on.polarizacao || 0 },
-            receptores, regioes: regs, fundo: bg.nome, avisos
+            receptores, regioes: regs, fundo: bg.nome, fundoId: bg.id, avisos
         };
     }
 

@@ -510,7 +510,10 @@
         let mapa = null, v3d = null;
         try { const cv = $('#mapa'); if (cv) mapa = cv.toDataURL('image/jpeg', 0.85); } catch (e) { }
         try { if (vistaResOk) v3d = vistaRes.imagem('image/jpeg'); } catch (e) { }
-        const rr = { quando: r.quando, estudo: r.estudo, dim: r.dim, assinatura: r.assinatura, texto: resultadoTexto(r), tabela: tabelaResultadoRel(r), mapa, mapaLegenda: legendaMapa(), vista3d: v3d, graficos: [] };
+        const cq = document.getElementById('card-eq');
+        let eqHtml = '';
+        if (cq) { const cl = cq.cloneNode(true); cl.querySelectorAll('h2, #eq-sistema > .botoes').forEach(x => x.remove()); eqHtml = cl.innerHTML; }
+        const rr = { quando: r.quando, estudo: r.estudo, dim: r.dim, assinatura: r.assinatura, texto: resultadoTexto(r), tabela: tabelaResultadoRel(r), eq: eqHtml, mapa, mapaLegenda: legendaMapa(), vista3d: v3d, graficos: [] };
         if (r.estudo === 'ondas') {
             const s = r.resumo, c = r.campo, ana = r.analise, un = s.tipo === 'acustica' ? 'Pa' : 'V/m';
             const passo = Math.max(1, Math.floor(c.sIn.length / 800)), t = [], a = [], b = [];
@@ -573,7 +576,7 @@
             s.eletrodos.map(e => '<tr><td>' + esc(e.nome) + '</td><td class="pequeno">' + esc(e.pecas.join(', ')) + '</td><td class="col-num">' + esc(fmt(e.V, 'V')) + '</td><td class="col-num">' + esc(fmt(Math.hypot(e.I[0], e.I[1]), s.modo === 'eletrostatico' ? 'C' : 'A')) + '</td></tr>').join('') +
             '</tbody></table></div></div></details><details class="dicas"><summary>Regiões (energia, perdas e campo)</summary><div>' +
             tabelaRegioes(s.regioes, [['Energia', 'J', g => g.energia], ['Potência', 'W', g => g.potencia], ['|E| médio', 'V/m', g => g.Emedio], ['|E| máx.', 'V/m', g => g.Emax]]) + '</div></details>' +
-            '<p class="nota">Malha: ' + s.celulas.toLocaleString('pt-BR') + ' células, ' + s.nos.toLocaleString('pt-BR') + ' nós; ' + s.iter + ' iterações (resíduo ' + s.residuo.toExponential(1) + ').</p></div>' + blocoMapa();
+            '<p class="nota">Malha: ' + s.celulas.toLocaleString('pt-BR') + ' células, ' + s.nos.toLocaleString('pt-BR') + ' nós; ' + s.iter + ' iterações (resíduo ' + s.residuo.toExponential(1) + ').</p></div>' + blocoEquacao(r) + blocoMapa();
     }
     function resMagnetico(r) {
         const s = r.resumo;
@@ -590,7 +593,170 @@
         return '<div class="card"><h2>Números do sistema' + esc(fat) + '</h2><div class="cartoes-num">' + c + '</div>' +
             '<details class="dicas"><summary>Regiões (campo B)</summary><div>' + tabelaRegioes(s.regioes, [['|B| médio', 'T', g => g.Bmedio], ['|B| máx.', 'T', g => g.Bmax]]) + '</div></details>' +
             (s.Bmax > 1.6 ? '<p class="aviso-inline">|B| passa de 1,6 T em algum ponto: num ferro real haveria saturação, que este modelo linear não considera (a força e a indutância ficam superestimadas).</p>' : '') +
-            '<p class="nota">Malha: ' + s.celulas.toLocaleString('pt-BR') + ' células, ' + s.nos.toLocaleString('pt-BR') + ' nós; ' + s.iter + ' iterações.</p></div>' + blocoMapa();
+            '<p class="nota">Malha: ' + s.celulas.toLocaleString('pt-BR') + ' células, ' + s.nos.toLocaleString('pt-BR') + ' nós; ' + s.iter + ' iterações.</p></div>' + blocoEquacao(r) + blocoMapa();
+    }
+    /* ======================= equação aproximada do meio e do sistema ======================= */
+    function freqEstudo(r) { return r.estudo === 'ondas' ? r.problema.onda.fc : (r.estudo === 'eletrico' && r.resumo.modo === 'ac' ? r.resumo.f : 0); }
+    function materiaisDoResultado(r) {
+        const ids = [r.problema.fundoId || estado.meio.material];
+        for (const g of r.problema.regioes || []) if (g.materialId && !ids.includes(g.materialId)) ids.push(g.materialId);
+        return ids.map(mat);
+    }
+    function ajusteMaterial(m, f) {
+        if (!['solo', 'graos', 'agua', 'tabela'].includes(m.modelo)) return null;
+        const fs = [], er = [], ei = [], f1 = Math.max(10, f / 100), f2 = f * 100;
+        for (let i = 0; i < 13; i++) { const q = f1 * Math.pow(f2 / f1, i / 12), p = Materiais.propriedades(m, q); fs.push(q); er.push(p.epsR); ei.push(p.epsI + p.sigma / (2 * Math.PI * q * Materiais.E0)); }
+        return Materiais.ajustarDebyePontos(fs, er, ei);
+    }
+    function eqColeCole(d, C0txt) {
+        const a = d.alfa || 0;
+        return 'ε*(ω) ≈ ' + fmt(d.epsInf, '', 4) + ' + ' + fmt(d.dEps, '', 4) + ' / [1 + (jω·' + fmt(d.tau, 's', 3) + ')' + (a ? '^' + fmt(1 - a, '', 2) : '') + '] − j·' + fmt(d.sigma, 'S/m', 3) + ' / (ωε₀)';
+    }
+    function blocoEquacao(r) {
+        const f = freqEstudo(r), w = 2 * Math.PI * Math.max(f, 1e-9), ms = materiaisDoResultado(r);
+        let h = '<div class="card" id="card-eq"><h2>Equação aproximada do meio e do sistema</h2>';
+        if (r.estudo === 'eletrico') {
+            const md = r.resumo.modo;
+            h += '<div class="eq">ε*(ω) = ε\' − jε\'\' − jσ/(ωε₀) &nbsp;⇒&nbsp; J = (σ + jωε₀ε*)·E = κ·E, &nbsp; ∇·(κ∇φ) = 0</div>' +
+                '<p class="nota">A permissividade complexa junta o que o meio armazena (ε\') e o que ele dissipa: perda dielétrica (ε\'\') e condução (σ). ' + (md === 'ac' ? 'Na frequência simulada (' + esc(fmt(f, 'Hz')) + '):' : md === 'eletrostatico' ? 'No eletrostático só entra ε\'.' : 'Na condução DC só entra σ.') + '</p>';
+            h += '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Material</th><th class="col-num">ε\'</th><th class="col-num">ε\'\' dielétrico</th><th class="col-num">σ (S/m)</th><th class="col-num">ε\'\' total</th><th class="col-num">κ = σef + jωε₀ε\' (S/m)</th><th>Regime</th></tr></thead><tbody>' +
+                ms.map(m => { const p = Materiais.propriedades(m, f || 1e-3), eiT = p.epsI + p.sigma / (w * Materiais.E0), kr = p.sigmaEf, ki = w * Materiais.E0 * p.epsR;
+                    return '<tr><td>' + esc(m.nome) + '</td><td class="col-num">' + esc(fmt(p.epsR)) + '</td><td class="col-num">' + esc(fmt(p.epsI)) + '</td><td class="col-num">' + esc(fmt(p.sigma)) + '</td><td class="col-num">' + (f ? esc(fmt(eiT)) : '—') + '</td><td class="col-num">' + (f ? esc(fmt(kr)) + ' + j' + esc(fmt(ki)) : '—') + '</td><td>' + (m.modelo === 'metal' ? 'condutor' : !f ? '—' : kr > ki ? 'condutivo (σef > ωε₀ε\')' : 'capacitivo (ωε₀ε\' > σef)') + '</td></tr>'; }).join('') + '</tbody></table></div>';
+            const aj = ms.map(m => [m, ajusteMaterial(m, f || 1e5)]).filter(x => x[1]);
+            if (aj.length) h += '<p class="nota">Modelo de relaxação (Cole–Cole + condução) ajustado a cada material entre ' + esc(fmt(Math.max(10, (f || 1e5) / 100), 'Hz')) + ' e ' + esc(fmt((f || 1e5) * 100, 'Hz')) + ':</p>' + aj.map(([m, d]) => '<div class="eq"><b>' + esc(m.nome) + ':</b> ' + esc(eqColeCole(d)) + ' <small>(erro médio ' + esc(fmt(100 * d.erro, '', 2)) + ' %)</small></div>').join('');
+        } else if (r.estudo === 'magnetico') {
+            h += '<div class="eq">B = μ₀μr·H + Br &nbsp;⇒&nbsp; ' + (r.dim === '3d' ? '∇·[μ(Hs − ∇ψ) + Br] = 0' : '∇·(ν∇A) = −J − ∇×(νBr)') + '</div>' +
+                '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Material</th><th class="col-num">μr</th><th class="col-num">Br (T)</th><th class="col-num">σ (S/m)</th></tr></thead><tbody>' +
+                ms.map(m => { const p = Materiais.propriedades(m, 0); return '<tr><td>' + esc(m.nome) + '</td><td class="col-num">' + esc(fmt(p.muR)) + '</td><td class="col-num">' + esc(fmt(p.Br)) + '</td><td class="col-num">' + esc(fmt(p.sigma)) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+                '<p class="nota">Ferro linear: μr constante (sem saturação). Correntes induzidas (σ) não entram no magnetostático.</p>';
+        } else {
+            h += eqOndas(r, ms);
+        }
+        if (r.estudo !== 'ondas') h += '<div id="eq-sistema">' + (r.eq ? eqSistemaHtml(r) : '<div class="botoes"><button type="button" class="btn btn-primary btn-sm" data-acao="eq-ajustar">🧮 Ajustar a equação do sistema</button><span class="muted">' + (r.estudo === 'eletrico' ? 'roda o sensor no vácuo e uma varredura de frequência para obter C(ω), G(ω) e a permissividade efetiva' : 'roda o sistema sem ferro para obter a permeabilidade efetiva, a relutância e a força pela derivada da indutância') + '</span></div>') + '</div>';
+        return h + '</div>';
+    }
+    function eqOndas(r, ms) {
+        const fc = r.problema.onda.fc, ac = r.resumo.tipo === 'acustica';
+        let h = ac ? '<div class="eq">p(z, t) = p₀·e^(−αz)·cos(ωt − kz), &nbsp; Z = ρc, &nbsp; R = (Z₂ − Z₁)/(Z₂ + Z₁), &nbsp; α(f) = α₁ᴍʜᴢ·(f/1 MHz)^y</div>'
+            : '<div class="eq">E(z, t) = E₀·e^(−αz)·cos(ωt − βz), &nbsp; γ = α + jβ = jω√(μ₀μr·ε₀ε*), &nbsp; η = √(μ/ε₀ε*), &nbsp; Γ = (η₂ − η₁)/(η₂ + η₁)</div>';
+        h += '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Material (' + esc(fmt(fc, 'Hz')) + ')</th>' + (ac ? '<th class="col-num">ρ (kg/m³)</th><th class="col-num">c (m/s)</th><th class="col-num">Z (Rayl)</th>' : '<th class="col-num">ε\'</th><th class="col-num">ε\'\' total</th><th class="col-num">|η| (Ω)</th>') + '<th class="col-num">λ</th><th class="col-num">α (dB/m)</th><th class="col-num">Penetração 1/e</th></tr></thead><tbody>' +
+            ms.map(m => {
+                if (ac) { const a = Materiais.propagacaoAcustica(m, fc); return '<tr><td>' + esc(m.nome) + '</td><td class="col-num">' + esc(fmt(a.rho)) + '</td><td class="col-num">' + esc(fmt(a.c)) + '</td><td class="col-num">' + esc(fmt(a.Z)) + '</td><td class="col-num">' + esc(fmt(a.lambda, 'm')) + '</td><td class="col-num">' + esc(fmt(a.dBm)) + '</td><td class="col-num">' + (a.penetracao > 1e4 ? '∞ (sem perdas)' : esc(fmt(a.penetracao, 'm'))) + '</td></tr>'; }
+                const e = Materiais.propagacaoEM(m, fc), p = e.props, met = m.modelo === 'metal' && m.p.sigma >= 1e5;
+                return '<tr><td>' + esc(m.nome) + '</td><td class="col-num">' + esc(fmt(p.epsR)) + '</td><td class="col-num">' + esc(fmt(p.epsI + p.sigma / (2 * Math.PI * fc * Materiais.E0))) + '</td><td class="col-num">' + (met ? '≈ 0' : esc(fmt(e.etaMod))) + '</td><td class="col-num">' + (met ? '—' : esc(fmt(e.lambda, 'm'))) + '</td><td class="col-num">' + (met ? 'reflete' : esc(fmt(e.dBm))) + '</td><td class="col-num">' + (e.penetracao > 1e4 ? '∞ (sem perdas)' : esc(fmt(e.penetracao, 'm'))) + '</td></tr>';
+            }).join('') + '</tbody></table></div>';
+        if (!ac) {
+            const aj = ms.filter(m => ['solo', 'graos', 'agua', 'tabela'].includes(m.modelo)).map(m => [m, Materiais.ajustarDebye(m, Math.max(1, fc / 20), r.problema.onda.fmax)]);
+            if (aj.length) h += '<p class="nota">Polo de Debye + condução usado no tempo para cada meio dispersivo (ajustado na faixa do sinal):</p>' + aj.map(([m, d]) => '<div class="eq"><b>' + esc(m.nome) + ':</b> ε*(ω) ≈ ' + esc(fmt(d.epsInf, '', 4)) + ' + ' + esc(fmt(d.dEps, '', 4)) + '/(1 + jω·' + esc(fmt(d.tau, 's', 3)) + ') − j·' + esc(fmt(d.sigma, 'S/m', 3)) + '/(ωε₀)</div>').join('');
+        }
+        h += ecoPrevisto(r);
+        return h;
+    }
+    /** Eco previsto por ondas planas (incidência normal, sem espalhamento lateral) ao longo do eixo do feixe. */
+    function ecoPrevisto(r) {
+        const c = r.campo; if (!c.reg) return '';
+        const P = r.problema, ac = r.resumo.tipo === 'acustica', fc = P.onda.fc, eN = c.eixoN, sg = c.sinal, NX = c.NX, NY = c.NY;
+        const idMat = k => k < 0 || k >= P.regioes.length ? (P.fundoId || estado.meio.material) : P.regioes[k].materialId;
+        const segs = []; let i = Math.round(c.centro[0]), j = Math.round(c.centro[1]);
+        const passo = () => { if (eN === 0) i += sg; else j += sg; };
+        passo();
+        while (i > c.NL && j > c.NL && i < NX - 1 - c.NL && j < NY - 1 - c.NL) {
+            const id = idMat(c.reg[i + NX * j]);
+            if (segs.length && segs[segs.length - 1].id === id) segs[segs.length - 1].d += c.h; else segs.push({ id, d: c.h });
+            passo();
+        }
+        if (segs.length < 2) return '';
+        const prop = id => { const m = mat(id); if (ac) { const a = Materiais.propagacaoAcustica(m, fc); return { m, alfa: a.alfa, v: a.c, Z: [a.Z, 0], met: false }; } const e = Materiais.propagacaoEM(m, fc); return { m, alfa: e.alfa, v: e.v, Z: e.eta, met: m.modelo === 'metal' && m.p.sigma >= 1e5 }; };
+        const gam = (a, b) => { if (b.met) return [-1, 0]; const [ar, ai] = a.Z, [br, bi] = b.Z, q = (br + ar) ** 2 + (bi + ai) ** 2; return [((br - ar) * (br + ar) + (bi - ai) * (bi + ai)) / q, ((bi - ai) * (br + ar) - (br - ar) * (bi + ai)) / q]; };
+        let amp = 1, t = 0, prof = 0; const linhas = [];
+        for (let k = 0; k < segs.length - 1; k++) {
+            const a = prop(segs[k].id), b = prop(segs[k + 1].id);
+            amp *= Math.exp(-a.alfa * segs[k].d); t += segs[k].d / a.v; prof += segs[k].d;
+            const G = gam(a, b), gm = Math.hypot(G[0], G[1]);
+            linhas.push({ de: a.m.nome, para: b.m.nome, prof, t: 2 * t, eco: amp * amp * gm, gm });
+            if (b.met) break;
+            const T2 = 1 - gm * gm; amp *= Math.sqrt(Math.max(T2, 0));
+        }
+        const tEco = r.analise && r.analise.tEco;
+        return '<h3>Eco previsto por ondas planas no eixo do feixe</h3><div class="eq">A_eco,i / A₀ ≈ Γᵢ · Π<sub>k&lt;i</sub>(1 − |Γ<sub>k</sub>|²) · e^(−2Σ α<sub>k</sub>d<sub>k</sub>), &nbsp; t<sub>i</sub> = 2Σ d<sub>k</sub>/v<sub>k</sub></div>' +
+            '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Interface</th><th class="col-num">Distância da face</th><th class="col-num">|Γ|</th><th class="col-num">Atraso previsto</th><th class="col-num">Eco previsto (dB)</th></tr></thead><tbody>' +
+            linhas.map(l => '<tr><td>' + esc(l.de) + ' → ' + esc(l.para) + '</td><td class="col-num">' + esc(fmt(l.prof, 'm')) + '</td><td class="col-num">' + esc(fmt(l.gm, '', 3)) + '</td><td class="col-num">' + esc(fmt(l.t, 's')) + '</td><td class="col-num">' + esc(fmt(20 * Math.log10(Math.max(l.eco, 1e-12)), '', 3)) + '</td></tr>').join('') +
+            '</tbody></table></div><p class="nota">Aproximação de ondas planas (sem abertura do feixe nem difração), útil para conferir a simulação: ' + (tEco ? 'o atraso do eco simulado (correlação) foi ' + esc(fmt(tEco, 's')) + '.' : 'compare com os ecos do gráfico "Sinal que volta".') + '</p>';
+    }
+    function eqSistemaHtml(r) {
+        const q = r.eq; if (!q) return '';
+        if (q.erro) return '<p class="aviso-inline">' + esc(q.erro) + '</p>';
+        if (r.estudo === 'eletrico') {
+            let h = '<h3>Sistema inteiro: permissividade efetiva do sensor</h3><div class="eq">Y(ω) = G + jωC = jωC₀·ε*ef(ω), &nbsp; C₀ = ' + esc(fmt(q.C0, 'F')) + ' (mesma geometria no vácuo)</div>';
+            if (q.aj) {
+                const d = q.aj, ft = 1 / (2 * Math.PI * d.tau);
+                h += '<div class="eq">' + esc(eqColeCole(d)).replace('ε*(ω)', 'ε*ef(ω)') + '</div>' +
+                    '<div class="eq">C(ω) ≈ C₀·Re[ε*ef] , &nbsp; G(ω) ≈ ωC₀·Im[−ε*ef] &nbsp;⇒&nbsp; em baixa frequência C → ' + esc(fmt(q.C0 * (d.epsInf + d.dEps), 'F')) + ', em alta C → ' + esc(fmt(q.C0 * d.epsInf, 'F')) + '; G_DC ≈ C₀σ/ε₀ = ' + esc(fmt(q.C0 * d.sigma / Materiais.E0, 'S')) + '</div>' +
+                    '<p class="nota">Frequência de relaxação 1/(2πτ) = ' + esc(fmt(ft, 'Hz')) + '; ajuste aos ' + q.pts.length + ' pontos simulados com erro médio de ' + esc(fmt(100 * d.erro, '', 2)) + ' %.</p>';
+                const fs = [], Cq = [], Gq = []; const f1 = q.pts[0].f, f2 = q.pts[q.pts.length - 1].f;
+                for (let i = 0; i <= 60; i++) { const fq = f1 * Math.pow(f2 / f1, i / 60), e = Materiais.coleColeEm(d, fq); fs.push(fq); Cq.push(q.C0 * e.epsR); Gq.push(2 * Math.PI * fq * q.C0 * e.epsI); }
+                h += '<div class="grafs-2"><div>' + Graficos.linhas({ titulo: 'Capacitância: simulação × equação', xlog: true, xun: 'Hz', yun: 'F', xlabel: 'Frequência (Hz)', ylabel: 'C (F)', h: 240, series: [{ nome: 'Simulação (elementos finitos)', x: q.pts.map(p => p.f), y: q.pts.map(p => p.C), pontos: true }, { nome: 'Equação aproximada', x: fs, y: Cq, tracejado: true }] }) + '</div><div>' +
+                    Graficos.linhas({ titulo: 'Condutância: simulação × equação', xlog: true, ylog: true, xun: 'Hz', yun: 'S', xlabel: 'Frequência (Hz)', ylabel: 'G (S)', h: 240, series: [{ nome: 'Simulação (elementos finitos)', x: q.pts.map(p => p.f), y: q.pts.map(p => p.G), pontos: true }, { nome: 'Equação aproximada', x: fs, y: Gq, tracejado: true }] }) + '</div></div>';
+            } else h += '<div class="eq">ε\'ef = C/C₀ = ' + esc(fmt(q.epsEf, '', 4)) + (q.sigEf != null ? ', &nbsp; σef = G·ε₀/C₀ = ' + esc(fmt(q.sigEf, 'S/m')) : '') + '</div>';
+            if (q.fator != null) h += '<p class="nota">Fração do campo que passa pelo meio principal (' + esc(q.meio) + '): k ≈ (ε\'ef − 1)/(ε\'meio − 1) = ' + esc(fmt(q.fator, '', 3)) + '. Quanto mais perto de 1, mais o sensor "enxerga" só o meio; o resto do campo fica no substrato, no ar ou na parede.</p>';
+            return h;
+        }
+        let h = '<h3>Sistema inteiro: circuito magnético equivalente</h3>';
+        if (q.L != null) h += '<div class="eq">L = N²/ℛ, &nbsp; ℛ = ' + esc(fmt(q.R, 'H⁻¹')) + ' (só ar: ' + esc(fmt(q.Rar, 'H⁻¹')) + '), &nbsp; μef = L/L_ar = ' + esc(fmt(q.muEf, '', 4)) + '</div><div class="eq">Φ = N·I/ℛ = ' + esc(fmt(q.fluxo, 'Wb')) + ', &nbsp; W = ½·L·I² = ' + esc(fmt(0.5 * q.L * q.I * q.I, 'J')) + '</div>';
+        if (q.dLdx != null) h += '<div class="eq">F ≈ ½·I²·dL/dx = ½ · ' + esc(fmt(q.I, 'A')) + '² · ' + esc(fmt(q.dLdx, 'H/m')) + ' = ' + esc(fmt(q.Fvw, 'N')) + ' &nbsp; (tensor de Maxwell: ' + esc(fmt(q.Fmst, 'N')) + ')</div>';
+        if (q.nota) h += '<p class="nota">' + esc(q.nota) + '</p>';
+        return h;
+    }
+    async function ajustarEquacao() {
+        const r = resultado; if (!r || rodando) return;
+        const el = $('#eq-sistema'); el.innerHTML = '<p class="muted">Calculando… (simulações extras)</p>';
+        rodando = true;
+        const vacuo = (e, tudo) => { e.materiais = (e.materiais || []).slice(); for (const m of Malha.listaMateriais(e)) if (tudo || m.modelo !== 'metal') { const c = { id: m.id, nome: m.nome, cat: m.cat, cor: m.cor, modelo: 'constante', p: { epsR: 1, tand: 0, sigma: 0, muR: 1 }, ac: m.ac }; const i = e.materiais.findIndex(x => x.id === m.id); if (i >= 0) e.materiais[i] = c; else e.materiais.push(c); } return e; };
+        try {
+            if (r.estudo === 'eletrico') {
+                const e0 = vacuo(JSON.parse(JSON.stringify(estado))); e0.eletrico = Object.assign({}, e0.eletrico, { modo: 'eletrostatico' });
+                el.innerHTML = '<p class="muted">Calculando a capacitância geométrica (vácuo)…</p>';
+                const C0 = (await Trabalhador.rodar(e0, {}, {})).resumo.C;
+                const q = { C0, pts: [] };
+                if (r.resumo.modo === 'ac') {
+                    const f = r.resumo.f, f1 = Math.max(10, f / 100), f2 = Math.min(1e9, f * 100);
+                    for (let i = 0; i < 9; i++) {
+                        const fq = f1 * Math.pow(f2 / f1, i / 8), e = JSON.parse(JSON.stringify(estado)); e.eletrico.f = fq;
+                        el.innerHTML = '<p class="muted">Varredura de frequência: ' + (i + 1) + ' de 9 (' + esc(fmt(fq, 'Hz')) + ')…</p>';
+                        const rr = (await Trabalhador.rodar(e, {}, {})).resumo; q.pts.push({ f: fq, C: rr.C, G: rr.G });
+                    }
+                    q.aj = Materiais.ajustarDebyePontos(q.pts.map(p => p.f), q.pts.map(p => p.C / C0), q.pts.map(p => p.G / (2 * Math.PI * p.f * C0)));
+                    q.epsEf = r.resumo.C / C0;
+                } else if (r.resumo.modo === 'eletrostatico') q.epsEf = r.resumo.C / C0;
+                else { q.epsEf = NaN; q.sigEf = r.resumo.G * Materiais.E0 / C0; }
+                // meio principal: região (não eletrodo) com mais energia
+                const regs = (r.resumo.regioes || []).filter(g => !/^Meio externo/.test(g.nome)).sort((a, b) => b.energia - a.energia);
+                const reg = regs.find(g => { const k = (r.problema.regioes || []).find(x => g.nome.startsWith(x.nome)); return k && k.papel === 'meio'; });
+                if (reg && isFinite(q.epsEf)) { const rg = r.problema.regioes.find(x => reg.nome.startsWith(x.nome)), m = mat(rg.materialId), em = Materiais.propriedades(m, r.resumo.f || 1e-3).epsR; if (em > 1.05) { q.fator = (q.epsEf - 1) / (em - 1); q.meio = m.nome; } }
+                r.eq = q;
+            } else {
+                const s = r.resumo, q = {};
+                if (s.L == null) q.erro = 'A indutância só é calculada com uma bobina e sem ímãs (no 2D plano, use o modo axissimétrico ou o 3D). Para motores, use a variação do ângulo do rotor (etapa 7).';
+                else {
+                    const bob = r.problema.bobinas[0]; q.L = s.L; q.I = bob.I; q.N = bob.N;
+                    let Lar = s.Lar;
+                    if (Lar == null) { el.innerHTML = '<p class="muted">Calculando sem ferro…</p>'; Lar = (await Trabalhador.rodar(vacuo(JSON.parse(JSON.stringify(estado)), true), {}, {})).resumo.L; }
+                    q.Lar = Lar; q.R = bob.N * bob.N / s.L; q.Rar = bob.N * bob.N / Lar; q.muEf = s.L / Lar; q.fluxo = bob.N * bob.I / q.R;
+                    const ob = estado.objetos.find(o => o.tipo === 'conjunto' && o.sub === 'solenoide_embolo');
+                    if (ob && s.forca) {
+                        const run = async dz => { const e = JSON.parse(JSON.stringify(estado)); const o = e.objetos.find(x => x.id === ob.id); o.p.z_emb += dz; return (await Trabalhador.rodar(e, {}, {})).resumo.L; };
+                        el.innerHTML = '<p class="muted">Derivada da indutância com a posição do êmbolo…</p>';
+                        const Lm = await run(-0.5), Lp = await run(0.5);
+                        q.dLdx = (Lp - Lm) / 1e-3; q.Fvw = 0.5 * q.I * q.I * q.dLdx; q.Fmst = s.forca.F[2];
+                        q.nota = 'As duas formas de calcular a força (trabalho virtual pela indutância e tensor de Maxwell) devem concordar; diferenças grandes indicam malha grossa perto do entreferro.';
+                    } else if (s.forca) q.nota = 'Para a força pela derivada da indutância, varie a posição da peça móvel na etapa 7 (L × posição) e use F ≈ ½·I²·dL/dx.';
+                }
+                r.eq = q;
+            }
+        } catch (e) { r.eq = { erro: 'Não foi possível ajustar: ' + e.message }; }
+        finally { rodando = false; }
+        el.innerHTML = eqSistemaHtml(r); Graficos.ativar(el);
+        guardarParaRelatorio();
     }
     function blocoMapa() {
         return '<div class="card"><h2>Mapa do campo</h2><div class="mapa-corpo"><div class="mapa-tela"><canvas id="mapa" aria-label="Mapa do campo"></canvas><div class="mapa-leitura" id="leitura" hidden></div></div>' +
@@ -756,6 +922,7 @@
             '</div>' + (s.absorvida.length ? '<details class="dicas"><summary>Absorção por região</summary><div><div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Região — material</th><th class="col-num">% da energia emitida</th></tr></thead><tbody>' +
                 s.absorvida.map(a => '<tr><td>' + esc(a.nome) + '</td><td class="col-num">' + esc(fmt(100 * a.energia / s.energiaInjetada, '', 3)) + ' %</td></tr>').join('') + '</tbody></table></div></div></details>' : '') +
             '<p class="nota">' + (s.dim === 3 ? '3D' : '2D') + ' · malha uniforme de ' + fmt(s.h, 'm') + ' (' + s.nos.toLocaleString('pt-BR') + ' nós) · ' + s.passos.toLocaleString('pt-BR') + ' passos de ' + fmt(s.dt, 's') + '. Balanço de energia aproximado' + (s.dim === 2 ? ' (por metro de profundidade no 2D)' : '') + '.</p></div>';
+        h += blocoEquacao(r);
         h += '<div class="card"><h2>Propagação</h2><div class="mapa-corpo"><div class="mapa-tela"><canvas id="mapa" aria-label="Campo da onda"></canvas><div class="mapa-leitura" id="leitura" hidden></div></div><div class="mapa-ctrl" id="mapa-ctrl">' +
             '<label>Mostrar<select id="onda-modo"><option value="quadros"' + (viz.modoOnda === 'quadros' ? ' selected' : '') + '>Onda no tempo (animação)</option><option value="env"' + (viz.modoOnda === 'env' ? ' selected' : '') + '>Pico em cada ponto (feixe e sombra)</option></select></label>' +
             '<div class="animacao"><button type="button" class="btn btn-primary btn-sm" data-acao="animar">▶ Animar</button><span id="t-quadro" class="muted"></span></div>' +
@@ -1126,6 +1293,7 @@
         const rr = estado.relRes;
         if (!rr || rr.estudo !== estado.estudo) return '<p class="muted">Simule na etapa 6 para incluir os resultados (números, mapa do campo, vista 3D e gráficos).</p>';
         let h = '<p class="pequeno">Simulação de ' + esc(rr.quando) + '.' + (rr.assinatura !== assinatura(estado) ? ' <b>O projeto mudou depois desta simulação</b>: simule de novo para atualizar.' : '') + '</p>' + rr.texto + (rr.tabela || '');
+        if (rr.eq) h += '<h3>Equação aproximada do meio e do sistema</h3>' + rr.eq;
         if (rr.mapa) h += '<figure class="fig-res"><img src="' + rr.mapa + '" alt="Mapa do campo"><figcaption>' + esc(rr.mapaLegenda || 'Mapa do campo') + '</figcaption></figure>';
         if (rr.vista3d) h += '<figure class="fig-res"><img src="' + rr.vista3d + '" alt="Vista 3D do resultado"><figcaption>Vista 3D com o corte do campo</figcaption></figure>';
         if (rr.graficos && rr.graficos.length) h += rr.graficos.join('');
@@ -1235,6 +1403,7 @@
         if (b.type === 'checkbox' && ac !== 'dominio-fixo') return;
         switch (ac) {
             case 'simular': simular(); break;
+            case 'eq-ajustar': ajustarEquacao(); break;
             case 'ctrl-add': { const k = $('#ctrl-novo').value; if (!k) return; estado.controles = estado.controles || []; if (!estado.controles.some(c => c.k === k)) estado.controles.push(novoControle(k)); salvar(); rAoVivo(); break; }
             case 'ctrl-del': estado.controles.splice(+b.dataset.i, 1); salvar(); rAoVivo(); break;
             case 'vres': if (vistaResOk) vistaRes.vista(b.dataset.v); break;

@@ -36,7 +36,7 @@ const Trabalhador = (function () {
             }
         };
         function extrair(P) {
-            const o = { estudo: P.estudo, avisos: P.avisos || [], regioes: P.regioes, fundo: P.fundo };
+            const o = { estudo: P.estudo, avisos: P.avisos || [], regioes: P.regioes, fundo: P.fundo, fundoId: P.fundoId };
             if (P.grade) { o.grade = P.grade; o.regiao = P.regiao; }
             if (P.estudo === 'eletrico') { o.epsR = P.epsR; o.sigEf = P.sigEf; o.eletrodos = P.eletrodos; o.modo = P.modo; o.f = P.f; o.profundidade = P.profundidade; }
             if (P.estudo === 'magnetico') { o.mu = P.mu; o.Br = P.Br; o.temIma = P.temIma; o.profundidade = P.profundidade; o.bobinas = P.bobinas; }

@@ -33,7 +33,9 @@ capacitores cilíndricos e solenoides).
    qualidade da malha.
 6. **Simular e ver campos** — ajuste ao vivo com controles deslizantes (qualquer parâmetro de fonte, material ou peça) e
    "atualizar sozinho" quando o projeto muda; vista 3D do resultado (girar a vista, mover e girar peças, corte do campo dentro
-   do desenho); números do sistema; mapa no corte (escala plasma) com setas, linhas de campo, contorno das
+   do desenho); números do sistema; equação aproximada do meio e do sistema (permissividade complexa por material,
+   permissividade efetiva do sensor ε*ef(ω) com C(ω) e G(ω) em forma fechada, circuito magnético equivalente e F ≈ ½I²dL/dx,
+   propagação γ = α + jβ e eco previsto por ondas planas); mapa no corte (escala plasma) com setas, linhas de campo, contorno das
    peças, zoom, sonda em linha, CSV e PNG; o corte pode ser mostrado dentro do desenho 3D. Ondas: animação, pico em cada
    ponto, sinais, espectros, padrão do feixe e tabela de harmônicas.
 7. **Variações e gráficos** — varre um parâmetro (fonte, material ou peça) com família de curvas por outro; gráficos,

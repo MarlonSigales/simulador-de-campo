@@ -33,12 +33,23 @@ Atualizado em 30/11/2026 (versão 0.1). Os números são fixos (servem de refer�
 20 [resolvido 01/12/2026] "Atualizar sozinho quando algo mudar": mudanças no desenho, materiais, meio ou fonte marcam o resultado como desatualizado e, ligado, a simulação roda de novo ao voltar à etapa 6 (sem perder grandeza, corte e zoom).
 21 [resolvido 01/12/2026] Relatório com a simulação: números, tabela por região, figura do mapa (com legenda do corte), vista 3D e, nas ondas, sinais, espectro, ganho por frequência e padrão do feixe; guardado no projeto e marcado quando o projeto muda depois.
 
+22 [resolvido 01/12/2026] Equação aproximada do meio e do sistema (etapa 6 e relatório):
+   elétrico: ε* = ε' − jε'' − jσ/(ωε0), κ por material na frequência, regime (capacitivo/condutivo), Cole–Cole + condução ajustado a cada material
+   e, com "Ajustar a equação do sistema", C0 no vácuo + varredura de frequência → ε*ef(ω) do sensor, C(ω), G(ω) em forma fechada, gráficos simulação × equação
+   e fração do campo no meio principal; magnético: B = μ0μrH + Br, circuito equivalente (ℛ, μef = L/L_ar, Φ, W) e F ≈ ½I²dL/dx comparada ao tensor de Maxwell;
+   ondas: γ = α + jβ, η, Γ, tabela por material, polo de Debye usado no tempo e eco previsto por ondas planas no eixo do feixe (atraso e dB por interface).
+
 === O QUE FALTA
 13 [futuro] Ferro não linear (curva B–H com saturação) e correntes induzidas (magnético harmônico).
 14 [futuro] Ondas no domínio da frequência para varreduras rápidas de uma frequência só.
 15 [futuro] Calibrar os modelos de soja e solo com medidas do laboratório (tabela medida já disponível).
 16 [futuro] Acústica com sólidos elásticos (ondas de cisalhamento).
 17 [fazer] Conferir no navegador real o GitHub Pages e o desempenho em celulares.
+
+=== QA (01/12/2026, equação)
+- Capacitor de soja: ε*ef(ω) com erro médio de 1,5 % nos 9 pontos simulados; fração do campo na soja 0,89.
+- Solenoide: μef = 5,68; força por ½I²dL/dx −457 mN × tensor de Maxwell −454 mN.
+- Radar no solo: eco previsto na superfície em 647 ps × 630 ps simulado.
 
 === QA (01/12/2026)
 - Playwright: controle deslizante de frequência recalcula C (18,6 → 16,8 pF); umidade da soja mudada em Materiais recalcula sozinho ao voltar (27,3 pF); relatório com 2 figuras (mapa e 3D) e, nas ondas, 4 gráficos; sem erro de JavaScript; sem estouro de 360 a 1920 px.

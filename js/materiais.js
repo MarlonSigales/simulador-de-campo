@@ -276,6 +276,46 @@ function moduloMateriais() {
         melhor.muR = pr0.muR; melhor.pec = false; melhor.erro = Math.sqrt(melhor.erro / (2 * N));
         return melhor;
     }
+    /**
+     * Ajuste de ε*(f) ≈ ε∞ + Δε/(1 + jωτ) − jσ/(ωε0) a pontos (f, ε', ε''total), onde ε''total já inclui a condução.
+     * Mínimos quadrados lineares em (ε∞, Δε, σ) para cada τ de uma grade logarítmica; devolve o melhor.
+     */
+    function ajustarDebyePontos(fs, er, ei) {
+        // Cole–Cole + condução: ε*(ω) ≈ ε∞ + Δε/(1 + (jωτ)^(1−a)) − jσ/(ωε0)  (a = 0 é Debye)
+        let melhor = null; const N = fs.length;
+        const tmin = 1 / (2 * Math.PI * Math.max(...fs) * 100), tmax = 1 / (2 * Math.PI * Math.min(...fs) / 100);
+        for (let ia = 0; ia <= 12; ia++) {
+            const a = ia * 0.05, ex = 1 - a, cr = Math.cos(ex * Math.PI / 2), sr = Math.sin(ex * Math.PI / 2);
+            for (let it = 0; it <= 100; it++) {
+                const tau = tmin * Math.pow(tmax / tmin, it / 100);
+                const A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0], G = [];
+                for (let i = 0; i < N; i++) {
+                    const w = DOIS_PI * fs[i], m = Math.pow(w * tau, ex), dr = 1 + m * cr, di = m * sr, q = dr * dr + di * di;
+                    const gr = dr / q, gi = di / q;           // 1/(1+(jωτ)^ex) = gr − j·gi
+                    G.push([gr, gi]);
+                    const eR = 1 / Math.max(1e-9, Math.abs(er[i])), eI = 1 / Math.max(1e-9, Math.abs(ei[i]));
+                    const lr = [eR, eR * gr, 0], li = [0, eI * gi, eI / (w * E0)], vr = eR * er[i], vi = eI * ei[i];
+                    for (let u = 0; u < 3; u++) { b[u] += lr[u] * vr + li[u] * vi; for (let c = 0; c < 3; c++) A[u][c] += lr[u] * lr[c] + li[u] * li[c]; }
+                }
+                for (let u = 0; u < 3; u++) A[u][u] += 1e-12 * (A[u][u] + 1e-30);
+                const x = resolver3(A, b); if (!x) continue;
+                const sol = { epsInf: Math.max(0, x[0]), dEps: Math.max(0, x[1]), sigma: Math.max(0, x[2]), tau, alfa: a };
+                let err = 0;
+                for (let i = 0; i < N; i++) {
+                    const w = DOIS_PI * fs[i];
+                    err += Math.pow((sol.epsInf + sol.dEps * G[i][0] - er[i]) / er[i], 2) + Math.pow((sol.dEps * G[i][1] + sol.sigma / (w * E0) - ei[i]) / Math.max(1e-12, ei[i]), 2);
+                }
+                if (!melhor || err < melhor.erro) { sol.erro = err; melhor = sol; }
+            }
+        }
+        if (melhor) melhor.erro = Math.sqrt(melhor.erro / (2 * N));
+        return melhor;
+    }
+    /** ε* de um ajuste Cole–Cole + condução na frequência f: {epsR, epsI (total)} */
+    function coleColeEm(d, f) {
+        const w = DOIS_PI * f, ex = 1 - (d.alfa || 0), m = Math.pow(w * d.tau, ex), dr = 1 + m * Math.cos(ex * Math.PI / 2), di = m * Math.sin(ex * Math.PI / 2), q = dr * dr + di * di;
+        return { epsR: d.epsInf + d.dEps * dr / q, epsI: d.dEps * di / q + d.sigma / (w * E0) };
+    }
     function resolver3(A, b) {
         const M = A.map((l, i) => [...l, b[i]]);
         for (let c = 0; c < 3; c++) {
@@ -294,7 +334,7 @@ function moduloMateriais() {
     }
 
     return { E0, MU0, C0, BIBLIOTECA, PARAMS, PARAMS_ACUSTICA, porId, copia, agua, condSolucao, propriedades, propagacaoEM,
-             propagacaoAcustica, reflexaoEM, reflexaoAcustica, ajustarDebye, debyeEm, cmul, cdiv, cpow };
+             propagacaoAcustica, reflexaoEM, reflexaoAcustica, ajustarDebye, ajustarDebyePontos, coleColeEm, debyeEm, cmul, cdiv, cpow };
 }
 
 var Materiais = moduloMateriais();
