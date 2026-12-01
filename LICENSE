@@ -1,0 +1,17 @@
+Copyright (c) 2026 Marlon Sigales
+Todos os direitos reservados.
+
+Este software (código-fonte, folhas de estilo, páginas, figuras, exemplos e documentação deste repositório) é de propriedade
+do autor. O código está publicado para consulta e uso do simulador por meio do site; nenhuma licença é concedida além disso.
+Sem autorização prévia e por escrito do autor, é proibido copiar, reproduzir, modificar, distribuir, sublicenciar ou criar
+obras derivadas, no todo ou em parte.
+
+Componente de terceiros incluído na pasta vendor/, com a licença ao lado (LICENSE.txt):
+three.js r147 (MIT), com OrbitControls e TransformControls.
+
+Os modelos de material citam a literatura (Dobson et al., 1985; Topp et al., 1980; Rhoades et al., 1976; Stogryn, 1971;
+Malmberg e Maryott, 1956; Nelson e Trabelsi) apenas como referência das equações; nenhum código de terceiros foi copiado.
+
+O SOFTWARE É FORNECIDO "NO ESTADO EM QUE SE ENCONTRA", SEM GARANTIAS DE QUALQUER TIPO.
+
+Pedidos de autorização: Marlon Sigales.

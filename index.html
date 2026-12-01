@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<!-- © 2026 Simulador de Campos — Marlon Sigales. Todos os direitos reservados; copiar, reproduzir ou alterar exige autorização do autor (ver LICENSE). -->
+<html lang="pt-BR" spellcheck="true">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Simulador de campos elétricos, magnéticos e ondas (micro-ondas e som) por elementos finitos, com desenho 3D, materiais agrícolas (solo, grãos, água) e varreduras de parâmetros. Roda no navegador.">
+    <title>Simulador de Campos — elétrico, magnético e ondas</title>
+    <link rel="icon" type="image/png" href="img/icone-instagri.png">
+    <link rel="apple-touch-icon" href="img/icone-instagri-180.png">
+    <link rel="stylesheet" href="css/style.css?v=20261201a">
+    <link rel="stylesheet" href="css/campo.css?v=20261201a">
+</head>
+<body>
+<header class="topbar">
+    <button type="button" class="sidebar-toggle" aria-label="Abrir o menu de etapas" aria-expanded="false"></button>
+    <a href="#inicio" class="topbar-marca" title="Início">
+        <img src="img/logo-instagri.png" alt="" height="36">
+        <span>Simulador de Campos</span>
+    </a>
+    <span class="topbar-projeto"><span id="topbar-projeto-nome">Sem título</span> · <span id="topbar-estudo"></span></span>
+    <span class="topbar-selo" title="O projeto fica guardado neste navegador até você exportar">guardado no navegador</span>
+    <button type="button" class="btn btn-primary topbar-zip" data-acao="simular" title="Simular o estudo atual">▶ Simular</button>
+</header>
+
+<div class="app-corpo">
+    <aside class="sidebar" id="sidebar">
+        <nav id="etapas" aria-label="Etapas">
+            <span class="sidebar-grupo">Projeto</span>
+            <a class="sidebar-link" href="#inicio" data-pag="inicio"><span class="sidebar-num">1</span>Início</a>
+            <a class="sidebar-link" href="#estudo" data-pag="estudo"><span class="sidebar-num">2</span>Estudo e fonte</a>
+            <a class="sidebar-link" href="#desenho" data-pag="desenho"><span class="sidebar-num">3</span>Desenho 3D</a>
+            <a class="sidebar-link" href="#materiais" data-pag="materiais"><span class="sidebar-num">4</span>Materiais</a>
+            <a class="sidebar-link" href="#meio" data-pag="meio"><span class="sidebar-num">5</span>Meio e malha</a>
+            <span class="sidebar-grupo">Resultados</span>
+            <a class="sidebar-link" href="#simular" data-pag="simular"><span class="sidebar-num">6</span>Simular e ver campos</a>
+            <a class="sidebar-link" href="#variacoes" data-pag="variacoes"><span class="sidebar-num">7</span>Variações e gráficos</a>
+            <a class="sidebar-link" href="#relatorio" data-pag="relatorio"><span class="sidebar-num">8</span>Relatório</a>
+        </nav>
+        <div class="sidebar-arquivo">
+            <span class="sidebar-arquivo-rotulo">Arquivo do projeto</span>
+            <button type="button" class="sidebar-arquivo-btn" data-acao="exportar" title="Baixar o projeto inteiro (.json)">💾 Exportar projeto (.json)</button>
+            <label class="sidebar-arquivo-link" title="Abrir um projeto exportado">📂 Continuar um projeto (.json)<input type="file" id="importar-json" accept=".json,application/json" hidden></label>
+            <details class="sidebar-arquivo-mais">
+                <summary>Mais opções</summary>
+                <div>
+                    <select id="sel-exemplo" class="sidebar-select" aria-label="Carregar um exemplo"></select>
+                    <button type="button" class="sidebar-arquivo-link" data-acao="novo">🗑️ Começar do zero (apagar tudo)</button>
+                </div>
+            </details>
+        </div>
+    </aside>
+    <div class="sidebar-fundo" data-acao="fechar-menu"></div>
+
+    <div class="app-conteudo">
+        <main id="conteudo" class="main-content container" tabindex="-1">
+            <section class="pagina" id="pag-inicio"></section>
+            <section class="pagina" id="pag-estudo"></section>
+            <section class="pagina" id="pag-desenho">
+                <div class="page-titulo">
+                    <h1><span class="titulo-num">3</span>Desenho 3D</h1>
+                    <p id="desenho-dica">Ponha as peças, escolha o papel de cada uma (meio, eletrodo, bobina, ímã, transdutor…) e o material. Arraste com o botão esquerdo para girar a vista, com o direito para mover, e a roda aproxima.</p>
+                </div>
+                <div class="card paleta" id="paleta"></div>
+                <div class="desenho-corpo">
+                    <div class="desenho-tela">
+                        <div class="tela-barra">
+                            <span class="dg-grupo">
+                                <button type="button" class="btn btn-secondary btn-sm" data-acao="vista" data-v="iso">Isométrica</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-acao="vista" data-v="frente">Frente</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-acao="vista" data-v="topo">Topo</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-acao="vista" data-v="lado">Lado</button>
+                            </span>
+                            <span class="dg-grupo">
+                                <button type="button" class="btn btn-secondary btn-sm ativo" data-acao="alcas" data-m="translate" title="Mover a peça selecionada (setas)">✥ Mover</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-acao="alcas" data-m="rotate" title="Girar a peça selecionada">⟳ Girar</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-acao="desfazer" title="Desfazer (Ctrl+Z)">↶</button>
+                                <button type="button" class="btn btn-secondary btn-sm" data-acao="refazer" title="Refazer (Ctrl+Y)">↷</button>
+                            </span>
+                        </div>
+                        <div id="vista3d" class="vista3d" aria-label="Desenho 3D"></div>
+                        <p class="nota" id="nota-corte"></p>
+                    </div>
+                    <aside class="desenho-painel">
+                        <h3>Peças <small id="contagem-pecas"></small></h3>
+                        <ul class="lista-pecas" id="lista-pecas"></ul>
+                        <div id="props"></div>
+                    </aside>
+                </div>
+            </section>
+            <section class="pagina" id="pag-materiais"></section>
+            <section class="pagina" id="pag-meio"></section>
+            <section class="pagina" id="pag-simular"></section>
+            <section class="pagina" id="pag-variacoes"></section>
+            <section class="pagina" id="pag-relatorio"></section>
+        </main>
+
+        <footer class="footer">
+            <div class="container">
+                <div class="footer-logos">
+                    <img src="img/logo-inovaagro.png" alt="EMBRAPII - Inova Agro - UFPel" height="64">
+                    <img src="img/logo-nimeq.png" alt="NIMEq" height="64">
+                    <img src="img/logo-instagri.png" alt="Laboratório de Instrumentação Agrícola - UFPel" height="64">
+                </div>
+                <p>&copy; 2026 Simulador de Campos — elementos finitos no navegador</p>
+                <p class="footer-credits">Ferramenta de apoio ao projeto e ao ensino: confira os modelos de material e a malha antes de concluir.</p>
+                <p class="footer-credits">
+                    <strong>Desenvolvedor:</strong> Marlon Soares Sigales<br>
+                    <strong>Equipe Inova Agro - UFPel - EMBRAPII</strong>
+                </p>
+                <p class="footer-credits">© 2026 Marlon Sigales. Todos os direitos reservados: copiar, reproduzir ou alterar o código exige autorização do autor.</p>
+            </div>
+        </footer>
+    </div>
+</div>
+
+<div id="aviso" class="aviso-flutuante" role="status" aria-live="polite"></div>
+
+<script src="vendor/three/three.min.js?v=20261201a"></script>
+<script src="vendor/three/OrbitControls.js?v=20261201a"></script>
+<script src="vendor/three/TransformControls.js?v=20261201a"></script>
+<script src="js/materiais.js?v=20261201a"></script>
+<script src="js/geometria.js?v=20261201a"></script>
+<script src="js/malha.js?v=20261201a"></script>
+<script src="js/nucleo.js?v=20261201a"></script>
+<script src="js/trabalhador.js?v=20261201a"></script>
+<script src="js/graficos.js?v=20261201a"></script>
+<script src="js/vista3d.js?v=20261201a"></script>
+<script src="js/exemplos.js?v=20261201a"></script>
+<script src="js/app.js?v=20261201a"></script>
+</body>
+</html>

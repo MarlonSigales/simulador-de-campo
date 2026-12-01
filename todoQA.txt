@@ -1,0 +1,41 @@
+TODO / QA — Simulador de Campos (elétrico, magnético e ondas)
+© 2026 Marlon Sigales. Todos os direitos reservados; copiar, reproduzir ou alterar exige autorização do autor (ver LICENSE).
+Marcadores: [fazer] [futuro] [resolvido dd/mm/aaaa] [rejeitado]
+Atualizado em 30/11/2026 (versão 0.1). Os números são fixos (servem de referência).
+
+=== DIRETRIZES PERMANENTES
+- Mesma identidade visual e o mesmo fluxo de etapas dos outros apps (topo, menu lateral numerado com "próximo", cartões, rodapé com logos, Exportar/Continuar .json, exemplos, começar do zero).
+- Três estudos com a mesma fonte e o mesmo desenho: elétrico (desenhar eletrodos), magnético (desenhar o sistema de movimentação), ondas (desenhar o meio; micro-ondas e som).
+- 100% no navegador, sem servidor e sem CDN (bibliotecas de terceiros em vendor/ com a licença).
+- Mapas de magnitude com a escala "plasma" (matplotlib); grandezas com sinal com escala divergente com cinza no zero.
+- Gráficos: um eixo y por gráfico, legenda com 2+ séries, dica ao passar o mouse, tabela/CSV.
+- Texto vindo do usuário sempre por esc(). Dados só no navegador (localStorage com try/catch).
+- Todo arquivo novo começa com a linha de direitos autorais. Trocar o ?v= ao publicar.
+- Testar em 360, 768, 1024 e 1920 px: nada sai da tela. Rodar node tests/testes.js antes de publicar.
+- Modelos de material com fonte citada; o que é empírico fica marcado como "ajuste".
+
+=== O QUE FOI FEITO
+1 [resolvido 30/11/2026] Estrutura no padrão dos outros apps: 8 etapas (Início, Estudo e fonte, Desenho 3D, Materiais, Meio e malha, Simular, Variações, Relatório).
+2 [resolvido 30/11/2026] Desenho 3D (three.js): peças, conjuntos, papéis, materiais, mover/girar com alças, vistas, desfazer/refazer, duplicar, ordem de prioridade, separar conjunto, esconder (tira da simulação), plano de corte dos modos 2D.
+3 [resolvido 30/11/2026] Conjuntos: capacitor cilíndrico (tubo interno e externo com meio entre eles), capacitor de placas, sensor interdigitado (dedos, distância entre trilhas, substrato, entorno por cima ou enterrado), solenoide com êmbolo e carcaça, indutor com núcleo, motor de ímãs (ranhuras, polos, fases, ângulo do rotor, ângulo de carga), perfil de solo em camadas com objeto, tubo/silo com grãos.
+4 [resolvido 30/11/2026] Materiais: biblioteca; solo (umidade, argila, areia, densidade, temperatura, pH, N, P, K, CE base, ajuste MW); grãos (soja, milho, trigo, arroz: umidade, densidades, água ligada, ajuste); água; metais; ímãs; tabela medida; acústica.
+5 [resolvido 30/11/2026] Elétrico: eletrostático, DC e AC quase-estático (C, G, Z, tan δ, corrente, energia, perdas, campo, força), aviso quando o desenho passa de λ/10.
+6 [resolvido 30/11/2026] Magnético: 3D (potencial reduzido + Biot–Savart), 2D Az e axissimétrico Aφ; indutância, força, torque, fluxo por fase; aviso de saturação acima de 1,6 T.
+7 [resolvido 30/11/2026] Ondas (pedido de 30/11): micro-ondas e som; onda de entrada (pulso, rajada, quadrada com harmônicas, chirp, contínua); transdutor com abertura, ângulo de feixe −3 dB, inclinação por atraso e apodização; geometria do espaço; eco que volta, espectro de entrada e eco, ganho por frequência, tabela de harmônicas (quais são atenuadas), absorção por material, padrão do feixe medido, animação.
+8 [resolvido 30/11/2026] Mapas: plasma, setas, equipotenciais/linhas de fluxo, contornos, zoom/arrastar, sonda em linha, PNG/CSV, corte no desenho 3D.
+9 [resolvido 30/11/2026] Variações: parâmetro de fonte, material ou peça; família de curvas; gráficos, tabela, CSV; torque médio e ondulação; movimento do êmbolo com mola (RK4).
+10 [resolvido 30/11/2026] Relatório com figura 3D, geometria, materiais na frequência, método, resultados, variação, limitações, referências e como citar.
+11 [resolvido 30/11/2026] 9 exemplos (soja, interdigitado no solo, placas, solenoide, indutor, motor, radar no solo, micro-ondas no tubo de soja, ultrassom sobre grãos).
+12 [resolvido 30/11/2026] Incluído na Central de Aplicativos (Eletrônica e simulação).
+
+=== O QUE FALTA
+13 [futuro] Ferro não linear (curva B–H com saturação) e correntes induzidas (magnético harmônico).
+14 [futuro] Ondas no domínio da frequência para varreduras rápidas de uma frequência só.
+15 [futuro] Calibrar os modelos de soja e solo com medidas do laboratório (tabela medida já disponível).
+16 [futuro] Acústica com sólidos elásticos (ondas de cisalhamento).
+17 [fazer] Conferir no navegador real o GitHub Pages e o desempenho em celulares.
+
+=== QA (30/11/2026)
+- node tests/testes.js: 21 de 21 passaram (coaxial axissimétrico 0,01 %, 2D 0,8 %, 3D 3,4 %; AC C e G 0,01 %; B do solenoide 0,1–0,2 %; L contra Wheeler 1,5 %; fio reto 1,3 %; força contra trabalho virtual 2,5 %; torque simétrico; transdutor unidirecional 1,5 % de retorno; eco no tempo; velocidade no vidro 3,4 %; acústica; exemplos).
+- Playwright: os 9 exemplos simulam sem erro de JavaScript; variação do capacitor de soja (28 simulações) e do solenoide com dinâmica.
+- Playwright em 360, 768, 1024 e 1920 px: sem estouro horizontal em nenhuma etapa.
