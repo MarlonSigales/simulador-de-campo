@@ -146,3 +146,6 @@ main.main-content { width: 100%; min-width: 0; }
 .fig-res { margin: 0.8rem 0; break-inside: avoid; }
 .fig-res img { width: 100%; max-width: 720px; border: 1px solid var(--borda); border-radius: 6px; display: block; }
 .fig-res figcaption { font-size: 0.82rem; color: var(--suave); margin-top: 0.2rem; }
+#ao-vivo .card-topo .botoes { min-width: 0; max-width: 100%; flex-wrap: nowrap; }
+#ao-vivo .card-topo .botoes select { flex: 1 1 auto; width: 100%; }
+#ao-vivo .card-topo .botoes button { flex: none; }
