@@ -491,7 +491,7 @@
             else if (r.campo && r.campo.quadros) viz.quadro = Math.min(viz.quadro, r.campo.quadros.length - 1);
             msg.textContent = 'Pronto em ' + ((performance.now() - t0) / 1000).toFixed(1).replace('.', ',') + ' s' + (r.tempos && r.tempos.malha != null ? ' (malha ' + (r.tempos.malha / 1000).toFixed(1).replace('.', ',') + ' s, solução ' + (r.tempos.solucao / 1000).toFixed(1).replace('.', ',') + ' s)' : '') + '.';
             tr.classList.remove('indet'); tr.querySelector('i').style.width = '100%';
-            mostrarResultado();
+            await mostrarResultado(true);
             $('#selo-desatualizado').hidden = assin === assinatura(estado);
             setTimeout(guardarParaRelatorio, 60);
         } catch (e) {
@@ -543,8 +543,10 @@
         return '<div class="tabela-rolagem"><table class="tabela"><thead><tr><th>Região — material</th><th class="col-num">% da energia emitida absorvida</th></tr></thead><tbody>' + s.absorvida.map(a => '<tr><td>' + esc(a.nome) + '</td><td class="col-num">' + esc(fmt(100 * a.energia / s.energiaInjetada, '', 3)) + ' %</td></tr>').join('') + '</tbody></table></div>';
     }
 
-    function mostrarResultado() {
+    /** aosPoucos: números primeiro, depois a vista 3D e o mapa, cada um num quadro da tela (a página não congela). */
+    async function mostrarResultado(aosPoucos) {
         const r = resultado, el = $('#res'); if (!r || !el) return;
+        const folga = async () => { if (aosPoucos) await new Promise(ok => { const t = setTimeout(ok, 120); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); ok(); }, 0)); }); return resultado === r && el.isConnected; };
         let h = '';
         const av = (r.problema.avisos || []).concat(r.resumo.forca && r.resumo.forca.alerta ? [r.resumo.forca.alerta] : []).concat(r.resumo.cortado ? ['O tempo simulado foi limitado pelo número máximo de passos; aumente a malha ("Rápida") ou diminua o domínio para ver ecos distantes.'] : []);
         if (av.length) h += av.map(a => '<p class="aviso-inline">' + esc(a) + '</p>').join('');
@@ -554,7 +556,9 @@
         else h += resOndas(r);
         el.innerHTML = h;
         Graficos.ativar(el);
+        if (aosPoucos && !await folga()) return;
         iniciarVistaRes(); atualizarVistaRes();
+        if (aosPoucos && !await folga()) return;
         if (r.estudo !== 'ondas') prepararMapa(); else prepararOndas();
     }
 
