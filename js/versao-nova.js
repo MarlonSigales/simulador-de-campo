@@ -132,7 +132,8 @@ html.vn .vn-mais:focus-visible,.vn-guia button:focus-visible{outline:2px solid c
     // o aplicativo redesenha a tela sozinho: reaplica antes de aparecer (sem piscar)
     const mo = new MutationObserver(() => { if (ligada()) aplicar(); }), rasos = [C.observar || C.raiz, C.menu && C.menu.nav, C.etapas && C.etapas.lista].concat((C.lados || []).map((x) => x.raiz));
     rasos.filter(Boolean).forEach((s) => { const r = document.querySelector(s); if (r) mo.observe(r, { childList: true }); });
-    if (C.profundo) { const r = document.querySelector(C.observar || C.raiz); if (r) new MutationObserver(logo).observe(r, { childList: true, subtree: true }); }
+// telas montadas aos poucos, ou trocadas só por classe, também contam (sem as de dados ao vivo)
+    if (C.raiz && !C.semGuia) { const r = document.querySelector(C.observar || "main") || document.querySelector(C.raiz); if (r) new MutationObserver(logo).observe(r, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden"] }); }
     aplicar();
   }
   return { iniciar, ligada, aplicar };

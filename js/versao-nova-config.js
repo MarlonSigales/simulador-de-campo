@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   VersaoNova.iniciar({
-    id: "campos", padrao: true, chave: ".link-central", chaveAntes: true, raiz: "#conteudo .pagina.ativa", observar: "#conteudo", profundo: true, depoisDe: ".page-titulo", tela: () => (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] || "inicio"),
+    id: "campos", padrao: true, chave: ".link-central", chaveAntes: true, raiz: "#conteudo .pagina.ativa", observar: "#conteudo", depoisDe: ".page-titulo", tela: () => (location.hash.replace(/^#\/?/, "").split(/[/?]/)[0] || "inicio"),
     menu: { nav: "#etapas", links: ".sidebar-link", grupo: ".sidebar-grupo", rotulo: "Mais telas", opcionais: [/#meio/, /#variacoes/] },
     telas: {
       inicio: { frase: "<b>O que você quer simular?</b> Escolha o tipo ou comece por um exemplo.", blocos: [/^Passo a passo/] },
