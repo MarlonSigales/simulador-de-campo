@@ -62,3 +62,5 @@ Atualizado em 30/11/2026 (versão 0.1). Os números são fixos (servem de refer�
 
 [resolvido — 27/12/2026] Curadoria de dez/2026: ícones SVG (Lucide) no lugar dos emojis em toda a tela, trocados na hora por js/icones.js; campos editáveis não são tocados; link de volta à Central de Aplicativos (da organização) no menu lateral; depois da solução, números, vista 3D e mapa aparecem um por vez, sem segurar a página.
    QA: 21 testes ok; 9 exemplos simulados sem erro.
+
+28/12/2026 - Caixa "Atualizar versao" (ligada por padrão): mostra primeiro o essencial; o resto fica em "Mostrar tudo desta tela" e "Mais telas". Nenhum dado muda ao ligar ou desligar.
